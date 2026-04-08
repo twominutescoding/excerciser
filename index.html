@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="hr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Excerciser - RPG Fitness Tracker</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+  <!-- ── Login overlay ── -->
+  <div id="login-screen" class="overlay">
+    <div class="overlay-card">
+      <h1>Excerciser</h1>
+      <p>RPG Fitness Tracker</p>
+      <div id="google-signin-btn" style="display:flex;justify-content:center;margin:16px 0"></div>
+      <p class="login-hint">Prijavi se za sync podataka u oblaku</p>
+    </div>
+  </div>
+
+  <!-- ── Onboarding overlay (hero name, after login) ── -->
+  <div id="onboarding" class="overlay" style="display:none">
+    <div class="overlay-card">
+      <h1>Excerciser</h1>
+      <p>RPG Fitness Tracker</p>
+      <input type="text" id="player-name-input" placeholder="Unesi ime heroja..." maxlength="20" autofocus>
+      <button data-action="start-game">Započni avanturu</button>
+    </div>
+  </div>
+
+  <!-- ── Toast container ── -->
+  <div id="toast-container"></div>
+
+  <!-- ── Header ── -->
+  <header id="app-header" class="header">
+    <div class="header-top">
+      <span class="player-name" id="player-name"></span>
+      <div class="header-right">
+        <span class="overall-level" id="overall-level">Lv.0</span>
+        <button class="btn-logout" data-action="logout" title="Odjava">&#x2190;</button>
+      </div>
+    </div>
+    <div class="header-bars">
+      <div id="hp-bar" class="header-bar-wrap"></div>
+      <div id="form-bar" class="header-bar-wrap"></div>
+    </div>
+  </header>
+
+  <!-- ── Radar Chart ── -->
+  <section class="radar-section">
+    <div id="radar-chart"></div>
+  </section>
+
+  <!-- ── Tab Content ── -->
+  <main id="main-content">
+
+    <!-- Tab: Trening -->
+    <section id="tab-trening" class="tab-panel active">
+      <h2>Trening</h2>
+
+      <!-- Today's calories -->
+      <div id="today-calories" class="today-calories"></div>
+
+      <!-- Selected exercises for workout -->
+      <div id="workout-entries" class="workout-entries"></div>
+      <button id="btn-log-workout" class="btn-primary" data-action="log-workout" style="display:none">
+        Logiraj trening
+      </button>
+
+      <!-- Exercise selector -->
+      <div class="exercise-selector">
+        <div class="filter-row">
+          <button class="filter-btn filter-type-btn active" data-action="filter-type" data-type="all">Sve</button>
+          <button class="filter-btn filter-type-btn" data-action="filter-type" data-type="bodyweight">Bodyweight</button>
+          <button class="filter-btn filter-type-btn" data-action="filter-type" data-type="cardio">Cardio</button>
+          <button class="filter-btn filter-type-btn" data-action="filter-type" data-type="weights">Utezi</button>
+        </div>
+        <div class="filter-row filter-row-muscles">
+          <button class="filter-btn filter-muscle-btn active" data-action="filter-muscle" data-muscle="all">Sve</button>
+          <button class="filter-btn filter-muscle-btn" data-action="filter-muscle" data-muscle="chest">Prsa</button>
+          <button class="filter-btn filter-muscle-btn" data-action="filter-muscle" data-muscle="back">Leđa</button>
+          <button class="filter-btn filter-muscle-btn" data-action="filter-muscle" data-muscle="shoulders">Ramena</button>
+          <button class="filter-btn filter-muscle-btn" data-action="filter-muscle" data-muscle="biceps">Bicepsi</button>
+          <button class="filter-btn filter-muscle-btn" data-action="filter-muscle" data-muscle="triceps">Tricepsi</button>
+          <button class="filter-btn filter-muscle-btn" data-action="filter-muscle" data-muscle="abs">Trbuh</button>
+          <button class="filter-btn filter-muscle-btn" data-action="filter-muscle" data-muscle="quads">Noge</button>
+          <button class="filter-btn filter-muscle-btn" data-action="filter-muscle" data-muscle="glutes">Gluteusi</button>
+          <button class="filter-btn filter-muscle-btn" data-action="filter-muscle" data-muscle="calves">Listovi</button>
+        </div>
+        <div id="exercise-list" class="exercise-list"></div>
+      </div>
+
+      <!-- Lifestyle -->
+      <div class="lifestyle-section">
+        <h3>Lifestyle</h3>
+        <div class="lifestyle-btns">
+          <button class="btn-lifestyle btn-alcohol" data-action="log-lifestyle" data-type="alcohol">Alkohol (-10 HP)</button>
+          <button class="btn-lifestyle btn-sweets" data-action="log-lifestyle" data-type="sweets">Slatkiši (-5 HP)</button>
+        </div>
+      </div>
+
+      <!-- Body part XP bars -->
+      <div class="xp-bars-section">
+        <h3>Body Parts</h3>
+        <div id="xp-bars"></div>
+      </div>
+    </section>
+
+    <!-- Tab: Questovi -->
+    <section id="tab-questovi" class="tab-panel">
+      <h2>Dnevni Questovi</h2>
+      <div id="quest-list"></div>
+    </section>
+
+    <!-- Tab: Medalje -->
+    <section id="tab-medalje" class="tab-panel">
+      <h2>Medalje</h2>
+      <div id="achievement-list"></div>
+    </section>
+
+    <!-- Tab: Vježbe -->
+    <section id="tab-vjezbe" class="tab-panel">
+      <h2>Custom Vježbe</h2>
+      <button class="btn-primary" data-action="show-add-exercise">+ Dodaj vježbu</button>
+      <div id="custom-exercise-form" style="display:none">
+        <div class="form-group">
+          <label>Naziv</label>
+          <input type="text" id="ce-name" placeholder="Naziv vježbe" maxlength="30">
+        </div>
+        <div class="form-group">
+          <label>Tip</label>
+          <select id="ce-type">
+            <option value="bodyweight">Bodyweight</option>
+            <option value="cardio">Cardio</option>
+            <option value="weights">Weights</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Jedinica</label>
+          <select id="ce-unit">
+            <option value="reps">Reps</option>
+            <option value="min">Minuta</option>
+            <option value="km">Km</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Kalorije/jedinici</label>
+          <input type="number" id="ce-cal" step="0.1" min="0" value="0.5">
+        </div>
+        <div class="form-group">
+          <label>Primarne mišićne grupe</label>
+          <div id="ce-muscles" class="muscle-checkboxes"></div>
+        </div>
+        <button class="btn-primary" data-action="save-custom-exercise">Spremi</button>
+        <button class="btn-secondary" data-action="cancel-custom-exercise">Odustani</button>
+      </div>
+      <div id="custom-exercise-list" class="custom-exercise-list"></div>
+    </section>
+
+    <!-- Tab: Statistika -->
+    <section id="tab-statistika" class="tab-panel">
+      <h2>Statistika</h2>
+      <div class="filter-row stats-period-row">
+        <button class="filter-btn stats-period-btn" data-action="stats-period" data-period="day">Danas</button>
+        <button class="filter-btn stats-period-btn active" data-action="stats-period" data-period="week">Tjedan</button>
+        <button class="filter-btn stats-period-btn" data-action="stats-period" data-period="month">Mjesec</button>
+        <button class="filter-btn stats-period-btn" data-action="stats-period" data-period="year">Godina</button>
+      </div>
+      <div class="stats-summary" id="stats-summary"></div>
+      <h3>Body Part XP</h3>
+      <div id="stats-bodyparts" class="stats-breakdown"></div>
+      <h3>Vježbe</h3>
+      <div id="stats-exercises" class="stats-breakdown"></div>
+      <h3>Povijest treninga</h3>
+      <div id="workout-history" class="workout-history"></div>
+    </section>
+
+  </main>
+
+  <!-- ── Bottom Nav ── -->
+  <nav class="bottom-nav">
+    <button class="nav-btn active" data-action="switch-tab" data-tab="trening">
+      <span class="nav-icon">&#9876;</span>
+      <span>Trening</span>
+    </button>
+    <button class="nav-btn" data-action="switch-tab" data-tab="questovi">
+      <span class="nav-icon">&#9888;</span>
+      <span>Questovi</span>
+    </button>
+    <button class="nav-btn" data-action="switch-tab" data-tab="medalje">
+      <span class="nav-icon">&#127942;</span>
+      <span>Medalje</span>
+    </button>
+    <button class="nav-btn" data-action="switch-tab" data-tab="vjezbe">
+      <span class="nav-icon">&#9881;</span>
+      <span>Vježbe</span>
+    </button>
+    <button class="nav-btn" data-action="switch-tab" data-tab="statistika">
+      <span class="nav-icon">&#128200;</span>
+      <span>Stats</span>
+    </button>
+  </nav>
+
+  <!-- ── Firebase SDK (compat) ── -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+
+  <!-- ── Google Sign-In ── -->
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+
+  <!-- ── Scripts (order matters) ── -->
+  <script src="js/config.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/engine.js"></script>
+  <script src="js/charts.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,966 @@
+/* ── style.css ── Dark RPG Theme, Mobile-First ── */
+
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+:root {
+  --bg: #0a0e14;
+  --bg-card: #131920;
+  --bg-card-hover: #1a2230;
+  --border: #1e2a3a;
+  --text: #c5cdd8;
+  --text-dim: #6b7a8d;
+  --text-bright: #e8edf3;
+  --green: #00ff88;
+  --green-dim: rgba(0, 255, 136, 0.15);
+  --gold: #ffd700;
+  --gold-dim: rgba(255, 215, 0, 0.15);
+  --blue: #00aaff;
+  --blue-dim: rgba(0, 170, 255, 0.15);
+  --red: #ff4466;
+  --red-dim: rgba(255, 68, 102, 0.15);
+  --purple: #aa66ff;
+  --radius: 8px;
+  --nav-height: 60px;
+}
+
+html {
+  font-size: 16px;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  padding-bottom: calc(var(--nav-height) + 16px);
+  overflow-x: hidden;
+}
+
+/* ── Onboarding ── */
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  background: rgba(0, 0, 0, 0.9);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.overlay-card {
+  background: var(--bg-card);
+  border: 1px solid var(--green);
+  border-radius: 12px;
+  padding: 32px;
+  text-align: center;
+  width: 90%;
+  max-width: 360px;
+  box-shadow: 0 0 40px rgba(0, 255, 136, 0.1);
+}
+
+.overlay-card h1 {
+  color: var(--green);
+  font-size: 2rem;
+  margin-bottom: 4px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+}
+
+.overlay-card p {
+  color: var(--text-dim);
+  margin-bottom: 24px;
+}
+
+.overlay-card input {
+  width: 100%;
+  padding: 12px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  color: var(--text-bright);
+  font-size: 1rem;
+  margin-bottom: 16px;
+  text-align: center;
+  outline: none;
+  transition: border-color 0.2s;
+}
+
+.overlay-card input:focus {
+  border-color: var(--green);
+}
+
+.overlay-card button {
+  width: 100%;
+  padding: 12px;
+  background: var(--green);
+  color: var(--bg);
+  border: none;
+  border-radius: var(--radius);
+  font-size: 1rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: opacity 0.2s;
+}
+
+.overlay-card button:hover {
+  opacity: 0.85;
+}
+
+.login-hint {
+  font-size: 0.8rem;
+  color: var(--text-dim);
+  margin-top: 8px;
+}
+
+/* ── Toast ── */
+
+#toast-container {
+  position: fixed;
+  top: 16px;
+  right: 16px;
+  z-index: 2000;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.toast {
+  background: var(--bg-card);
+  border: 1px solid var(--green);
+  border-radius: var(--radius);
+  padding: 12px 16px;
+  color: var(--green);
+  font-size: 0.875rem;
+  font-weight: 600;
+  animation: toast-in 0.3s ease, toast-out 0.3s ease 2.7s forwards;
+  box-shadow: 0 4px 20px rgba(0, 255, 136, 0.15);
+}
+
+.toast.gold {
+  border-color: var(--gold);
+  color: var(--gold);
+  box-shadow: 0 4px 20px rgba(255, 215, 0, 0.15);
+}
+
+.toast.blue {
+  border-color: var(--blue);
+  color: var(--blue);
+}
+
+@keyframes toast-in {
+  from { opacity: 0; transform: translateX(40px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes toast-out {
+  from { opacity: 1; }
+  to { opacity: 0; transform: translateY(-10px); }
+}
+
+/* ── Header ── */
+
+.header {
+  padding: 12px 16px 8px;
+  background: var(--bg-card);
+  border-bottom: 1px solid var(--border);
+  position: sticky;
+  top: 0;
+  z-index: 100;
+}
+
+.header-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.player-name {
+  color: var(--text-bright);
+  font-weight: 700;
+  font-size: 1.1rem;
+}
+
+.header-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.overall-level {
+  color: var(--gold);
+  font-weight: 700;
+  font-size: 1.1rem;
+}
+
+.btn-logout {
+  background: none;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  color: var(--text-dim);
+  font-size: 1rem;
+  padding: 4px 8px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.btn-logout:hover {
+  border-color: var(--red);
+  color: var(--red);
+}
+
+.header-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.header-bar-wrap {
+  font-size: 0.75rem;
+}
+
+/* ── Bars ── */
+
+.bar-label {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 2px;
+  font-size: 0.75rem;
+  color: var(--text-dim);
+}
+
+.bar-track {
+  height: 8px;
+  background: var(--bg);
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.bar-fill {
+  height: 100%;
+  border-radius: 4px;
+  transition: width 0.6s ease;
+  min-width: 0;
+}
+
+.xp-fill {
+  background: var(--green);
+}
+
+.xp-bar-info {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.75rem;
+  color: var(--text-dim);
+  margin-bottom: 2px;
+}
+
+/* ── Radar Section ── */
+
+.radar-section {
+  display: flex;
+  justify-content: center;
+  padding: 16px 8px 8px;
+}
+
+#radar-chart {
+  width: 100%;
+  max-width: 340px;
+  aspect-ratio: 1;
+}
+
+.radar-svg {
+  width: 100%;
+  height: 100%;
+}
+
+.radar-data {
+  opacity: 0;
+  transition: opacity 0.5s ease, points 0.5s ease;
+}
+
+.radar-label {
+  font-family: 'Segoe UI', system-ui, sans-serif;
+}
+
+/* ── Tabs ── */
+
+.tab-panel {
+  display: none;
+  padding: 16px;
+}
+
+.tab-panel.active {
+  display: block;
+}
+
+.tab-panel h2 {
+  color: var(--text-bright);
+  font-size: 1.25rem;
+  margin-bottom: 16px;
+}
+
+.tab-panel h3 {
+  color: var(--text-dim);
+  font-size: 0.9rem;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  margin: 20px 0 10px;
+}
+
+/* ── Today Calories ── */
+
+.today-calories {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 14px;
+  margin-bottom: 16px;
+}
+
+.today-cal-icon {
+  font-size: 1.4rem;
+}
+
+.today-cal-value {
+  font-size: 1.6rem;
+  font-weight: 700;
+  color: var(--green);
+}
+
+.today-cal-label {
+  font-size: 0.85rem;
+  color: var(--text-dim);
+}
+
+/* ── Exercise Selector ── */
+
+.filter-row {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 12px;
+  overflow-x: auto;
+}
+
+.filter-btn {
+  padding: 6px 14px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  color: var(--text-dim);
+  font-size: 0.8rem;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.2s;
+}
+
+.filter-btn.active {
+  background: var(--green-dim);
+  border-color: var(--green);
+  color: var(--green);
+}
+
+.exercise-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.exercise-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 10px;
+  cursor: pointer;
+  transition: all 0.2s;
+  text-align: center;
+  font-size: 0.85rem;
+}
+
+.exercise-card:hover {
+  border-color: var(--green);
+  background: var(--bg-card-hover);
+}
+
+.exercise-card.selected {
+  border-color: var(--green);
+  background: var(--green-dim);
+}
+
+.exercise-card .ex-name {
+  font-weight: 600;
+  color: var(--text-bright);
+  font-size: 0.85rem;
+}
+
+.exercise-card .ex-muscles {
+  font-size: 0.65rem;
+  color: var(--green);
+  margin-top: 3px;
+  line-height: 1.3;
+  opacity: 0.7;
+}
+
+.exercise-card .ex-type {
+  font-size: 0.65rem;
+  color: var(--text-dim);
+  margin-top: 2px;
+}
+
+.filter-row-muscles {
+  flex-wrap: wrap;
+}
+
+/* ── Workout Entries ── */
+
+.workout-entries {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.workout-entry {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 10px 12px;
+}
+
+.workout-entry .entry-name {
+  flex: 1;
+  font-size: 0.9rem;
+  color: var(--text-bright);
+}
+
+.workout-entry input {
+  width: 70px;
+  padding: 6px 8px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  color: var(--text-bright);
+  font-size: 0.9rem;
+  text-align: center;
+  outline: none;
+}
+
+.workout-entry input:focus {
+  border-color: var(--green);
+}
+
+.workout-entry .entry-unit {
+  color: var(--text-dim);
+  font-size: 0.8rem;
+  min-width: 30px;
+}
+
+.workout-entry .btn-remove {
+  background: none;
+  border: none;
+  color: var(--red);
+  cursor: pointer;
+  font-size: 1.1rem;
+  padding: 0 4px;
+}
+
+/* ── Buttons ── */
+
+.btn-primary {
+  width: 100%;
+  padding: 12px;
+  background: var(--green);
+  color: var(--bg);
+  border: none;
+  border-radius: var(--radius);
+  font-size: 1rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: opacity 0.2s;
+  margin-bottom: 8px;
+}
+
+.btn-primary:hover {
+  opacity: 0.85;
+}
+
+.btn-secondary {
+  width: 100%;
+  padding: 10px;
+  background: transparent;
+  color: var(--text-dim);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  font-size: 0.9rem;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.btn-secondary:hover {
+  border-color: var(--text-dim);
+}
+
+/* ── Lifestyle ── */
+
+.lifestyle-section {
+  margin-top: 16px;
+}
+
+.lifestyle-btns {
+  display: flex;
+  gap: 8px;
+}
+
+.btn-lifestyle {
+  flex: 1;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  font-size: 0.85rem;
+  cursor: pointer;
+  transition: all 0.2s;
+  background: var(--bg-card);
+  color: var(--text);
+}
+
+.btn-alcohol {
+  color: var(--red);
+  border-color: var(--red-dim);
+}
+
+.btn-alcohol:hover {
+  background: var(--red-dim);
+}
+
+.btn-sweets {
+  color: var(--purple);
+  border-color: rgba(170, 102, 255, 0.15);
+}
+
+.btn-sweets:hover {
+  background: rgba(170, 102, 255, 0.1);
+}
+
+/* ── XP Bars Section ── */
+
+.xp-bars-section {
+  margin-top: 8px;
+}
+
+#xp-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* ── Quests ── */
+
+#quest-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.quest-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 14px;
+}
+
+.quest-card.completed {
+  border-color: var(--gold);
+  background: var(--gold-dim);
+}
+
+.quest-card .quest-name {
+  font-weight: 700;
+  color: var(--text-bright);
+  margin-bottom: 4px;
+}
+
+.quest-card .quest-desc {
+  font-size: 0.85rem;
+  color: var(--text-dim);
+  margin-bottom: 8px;
+}
+
+.quest-card .quest-progress {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.quest-card .quest-progress .bar-track {
+  flex: 1;
+}
+
+.quest-card .quest-progress-text {
+  font-size: 0.8rem;
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+
+.quest-reward {
+  font-size: 0.75rem;
+  color: var(--gold);
+  margin-top: 4px;
+}
+
+/* ── Achievements ── */
+
+#achievement-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 10px;
+}
+
+.achievement-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 14px;
+  text-align: center;
+  opacity: 0.4;
+  transition: all 0.3s;
+}
+
+.achievement-card.unlocked {
+  opacity: 1;
+  border-color: var(--gold);
+}
+
+.achievement-card .ach-icon {
+  font-size: 1.8rem;
+  margin-bottom: 4px;
+}
+
+.achievement-card .ach-name {
+  font-weight: 700;
+  font-size: 0.85rem;
+  color: var(--text-bright);
+  margin-bottom: 2px;
+}
+
+.achievement-card .ach-desc {
+  font-size: 0.75rem;
+  color: var(--text-dim);
+}
+
+/* ── Custom Exercises ── */
+
+.form-group {
+  margin-bottom: 12px;
+}
+
+.form-group label {
+  display: block;
+  font-size: 0.8rem;
+  color: var(--text-dim);
+  margin-bottom: 4px;
+}
+
+.form-group input,
+.form-group select {
+  width: 100%;
+  padding: 10px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  color: var(--text-bright);
+  font-size: 0.9rem;
+  outline: none;
+}
+
+.form-group input:focus,
+.form-group select:focus {
+  border-color: var(--green);
+}
+
+.muscle-checkboxes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.muscle-checkbox {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  font-size: 0.8rem;
+  cursor: pointer;
+  color: var(--text-dim);
+  transition: all 0.2s;
+}
+
+.muscle-checkbox.checked {
+  border-color: var(--green);
+  color: var(--green);
+  background: var(--green-dim);
+}
+
+.custom-exercise-list {
+  margin-top: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.custom-ex-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 10px 12px;
+}
+
+.custom-ex-item .ce-name {
+  color: var(--text-bright);
+  font-size: 0.9rem;
+}
+
+.custom-ex-item .ce-meta {
+  color: var(--text-dim);
+  font-size: 0.75rem;
+}
+
+.custom-ex-item .btn-delete-ce {
+  background: none;
+  border: none;
+  color: var(--red);
+  cursor: pointer;
+  font-size: 1rem;
+}
+
+/* ── Stats ── */
+
+.stats-summary {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.stat-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 14px;
+  text-align: center;
+}
+
+.stat-card .stat-value {
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: var(--green);
+}
+
+.stat-card .stat-label {
+  font-size: 0.75rem;
+  color: var(--text-dim);
+  margin-top: 2px;
+}
+
+/* ── Stats Period & Breakdowns ── */
+
+.stats-period-row {
+  margin-bottom: 16px;
+}
+
+.stats-breakdown {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.stats-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.85rem;
+}
+
+.stats-row-label {
+  min-width: 110px;
+  color: var(--text);
+  white-space: nowrap;
+}
+
+.stats-row-bar {
+  flex: 1;
+  height: 8px;
+  background: var(--bg);
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.stats-row-fill {
+  height: 100%;
+  background: var(--green);
+  border-radius: 4px;
+  transition: width 0.4s ease;
+}
+
+.stats-row-value {
+  min-width: 60px;
+  text-align: right;
+  color: var(--green);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.stats-ex-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 10px 12px;
+  font-size: 0.85rem;
+}
+
+.stats-ex-name {
+  flex: 1;
+  color: var(--text-bright);
+}
+
+.stats-ex-amount {
+  color: var(--text-dim);
+  font-size: 0.8rem;
+}
+
+.stats-ex-cal {
+  color: var(--green);
+  font-weight: 600;
+  font-size: 0.8rem;
+  min-width: 55px;
+  text-align: right;
+}
+
+.workout-history {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 400px;
+  overflow-y: auto;
+}
+
+.history-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 12px;
+}
+
+.history-card .history-date {
+  font-size: 0.8rem;
+  color: var(--gold);
+  margin-bottom: 4px;
+}
+
+.history-card .history-exercises {
+  font-size: 0.85rem;
+  color: var(--text-dim);
+}
+
+.history-card .history-cal {
+  font-size: 0.8rem;
+  color: var(--green);
+  margin-top: 4px;
+}
+
+/* ── Bottom Nav ── */
+
+.bottom-nav {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: var(--nav-height);
+  background: var(--bg-card);
+  border-top: 1px solid var(--border);
+  display: flex;
+  z-index: 100;
+}
+
+.nav-btn {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: none;
+  border: none;
+  color: var(--text-dim);
+  font-size: 0.65rem;
+  cursor: pointer;
+  transition: color 0.2s;
+  gap: 2px;
+}
+
+.nav-btn .nav-icon {
+  font-size: 1.2rem;
+}
+
+.nav-btn.active {
+  color: var(--green);
+}
+
+.nav-btn:hover {
+  color: var(--text);
+}
+
+/* ── Scrollbar ── */
+
+::-webkit-scrollbar {
+  width: 4px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--bg);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--border);
+  border-radius: 2px;
+}
+
+/* ── Desktop ── */
+
+@media (min-width: 600px) {
+  body {
+    max-width: 480px;
+    margin: 0 auto;
+    border-left: 1px solid var(--border);
+    border-right: 1px solid var(--border);
+  }
+
+  .bottom-nav {
+    max-width: 480px;
+    left: 50%;
+    transform: translateX(-50%);
+  }
+}
