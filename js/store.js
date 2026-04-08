@@ -1,12 +1,16 @@
 // ── store.js ── localStorage + Firestore persistence layer ──
 
 const Store = (() => {
-  const KEY = 'excerciser_v1';
+  const KEY_PREFIX = 'excerciser_';
 
   let _db = null;
   let _userEmail = null;
   let _syncEnabled = false;
   let _saveTimeout = null;
+
+  function _key() {
+    return _userEmail ? KEY_PREFIX + _userEmail : KEY_PREFIX + 'anonymous';
+  }
 
   function _defaultState() {
     return {
@@ -60,7 +64,7 @@ const Store = (() => {
 
   function load() {
     try {
-      const raw = localStorage.getItem(KEY);
+      const raw = localStorage.getItem(_key());
       if (raw) {
         const state = JSON.parse(raw);
         return _initBodyParts({ ..._defaultState(), ...state });
@@ -81,7 +85,7 @@ const Store = (() => {
         const data = doc.data();
         const state = _initBodyParts({ ..._defaultState(), ...data });
         // Also update localStorage cache
-        localStorage.setItem(KEY, JSON.stringify(state));
+        localStorage.setItem(_key(), JSON.stringify(state));
         console.info('Store: State loaded from Firestore');
         return state;
       }
@@ -95,7 +99,7 @@ const Store = (() => {
 
   function save(state) {
     // Always save to localStorage immediately
-    localStorage.setItem(KEY, JSON.stringify(state));
+    localStorage.setItem(_key(), JSON.stringify(state));
 
     // Debounced save to Firestore (300ms)
     if (_syncEnabled) {
@@ -116,7 +120,7 @@ const Store = (() => {
   }
 
   function reset() {
-    localStorage.removeItem(KEY);
+    localStorage.removeItem(_key());
     return _initBodyParts(_defaultState());
   }
 
