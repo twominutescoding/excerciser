@@ -164,9 +164,14 @@ const Store = (() => {
     return new Date().toISOString().slice(0, 10);
   }
 
+  function freshState() {
+    return _initBodyParts(_defaultState());
+  }
+
   return {
     load,
     loadFromCloud,
+    freshState,
     save,
     reset,
     initFirestore,

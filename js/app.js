@@ -47,9 +47,9 @@ const App = (() => {
     Store.initFirestore(user.email);
     await Auth.restoreFirebaseAuth();
 
-    // Try loading from cloud first, fall back to localStorage
+    // Try loading from cloud first, fresh state for new users
     const cloudState = await Store.loadFromCloud();
-    state = cloudState || Store.load();
+    state = cloudState || Store.freshState();
 
     if (!state.profile.name) {
       // New user — show hero name input, prefill with Google name
