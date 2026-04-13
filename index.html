@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="hr">
+<html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
@@ -14,7 +14,7 @@
       <h1>Excerciser</h1>
       <p>RPG Fitness Tracker</p>
       <div id="google-signin-btn" style="display:flex;justify-content:center;margin:16px 0"></div>
-      <p class="login-hint">Prijavi se za sync podataka u oblaku</p>
+      <p class="login-hint">Sign in to sync your data to the cloud</p>
     </div>
   </div>
 
@@ -23,13 +23,23 @@
     <div class="overlay-card">
       <h1>Excerciser</h1>
       <p>RPG Fitness Tracker</p>
-      <input type="text" id="player-name-input" placeholder="Unesi ime heroja..." maxlength="20" autofocus>
-      <button data-action="start-game">Započni avanturu</button>
+      <input type="text" id="player-name-input" placeholder="Enter hero name..." maxlength="20" autofocus>
+      <button data-action="start-game">Start the adventure</button>
     </div>
   </div>
 
   <!-- ── Toast container ── -->
   <div id="toast-container"></div>
+
+  <!-- ── Decay report modal ── -->
+  <div id="decay-modal" class="overlay" style="display:none">
+    <div class="overlay-card decay-card">
+      <h1>Decay!</h1>
+      <p>While you were gone, your muscles lost some form.</p>
+      <div id="decay-modal-body" class="decay-list"></div>
+      <button data-action="close-decay-modal">Got it, time to train</button>
+    </div>
+  </div>
 
   <!-- ── Header ── -->
   <header id="app-header" class="header">
@@ -54,9 +64,9 @@
   <!-- ── Tab Content ── -->
   <main id="main-content">
 
-    <!-- Tab: Trening -->
+    <!-- Tab: Training -->
     <section id="tab-trening" class="tab-panel active">
-      <h2>Trening</h2>
+      <h2>Training</h2>
 
       <!-- Today's calories -->
       <div id="today-calories" class="today-calories"></div>
@@ -64,28 +74,28 @@
       <!-- Selected exercises for workout -->
       <div id="workout-entries" class="workout-entries"></div>
       <button id="btn-log-workout" class="btn-primary" data-action="log-workout" style="display:none">
-        Logiraj trening
+        Log workout
       </button>
 
       <!-- Exercise selector -->
       <div class="exercise-selector">
         <div class="filter-row">
-          <button class="filter-btn filter-type-btn active" data-action="filter-type" data-type="all">Sve</button>
+          <button class="filter-btn filter-type-btn active" data-action="filter-type" data-type="all">All</button>
           <button class="filter-btn filter-type-btn" data-action="filter-type" data-type="bodyweight">Bodyweight</button>
           <button class="filter-btn filter-type-btn" data-action="filter-type" data-type="cardio">Cardio</button>
-          <button class="filter-btn filter-type-btn" data-action="filter-type" data-type="weights">Utezi</button>
+          <button class="filter-btn filter-type-btn" data-action="filter-type" data-type="weights">Weights</button>
         </div>
         <div class="filter-row filter-row-muscles">
-          <button class="filter-btn filter-muscle-btn active" data-action="filter-muscle" data-muscle="all">Sve</button>
-          <button class="filter-btn filter-muscle-btn" data-action="filter-muscle" data-muscle="chest">Prsa</button>
-          <button class="filter-btn filter-muscle-btn" data-action="filter-muscle" data-muscle="back">Leđa</button>
-          <button class="filter-btn filter-muscle-btn" data-action="filter-muscle" data-muscle="shoulders">Ramena</button>
-          <button class="filter-btn filter-muscle-btn" data-action="filter-muscle" data-muscle="biceps">Bicepsi</button>
-          <button class="filter-btn filter-muscle-btn" data-action="filter-muscle" data-muscle="triceps">Tricepsi</button>
-          <button class="filter-btn filter-muscle-btn" data-action="filter-muscle" data-muscle="abs">Trbuh</button>
-          <button class="filter-btn filter-muscle-btn" data-action="filter-muscle" data-muscle="quads">Noge</button>
-          <button class="filter-btn filter-muscle-btn" data-action="filter-muscle" data-muscle="glutes">Gluteusi</button>
-          <button class="filter-btn filter-muscle-btn" data-action="filter-muscle" data-muscle="calves">Listovi</button>
+          <button class="filter-btn filter-muscle-btn active" data-action="filter-muscle" data-muscle="all">All</button>
+          <button class="filter-btn filter-muscle-btn" data-action="filter-muscle" data-muscle="chest">Chest</button>
+          <button class="filter-btn filter-muscle-btn" data-action="filter-muscle" data-muscle="back">Back</button>
+          <button class="filter-btn filter-muscle-btn" data-action="filter-muscle" data-muscle="shoulders">Shoulders</button>
+          <button class="filter-btn filter-muscle-btn" data-action="filter-muscle" data-muscle="biceps">Biceps</button>
+          <button class="filter-btn filter-muscle-btn" data-action="filter-muscle" data-muscle="triceps">Triceps</button>
+          <button class="filter-btn filter-muscle-btn" data-action="filter-muscle" data-muscle="abs">Abs</button>
+          <button class="filter-btn filter-muscle-btn" data-action="filter-muscle" data-muscle="quads">Legs</button>
+          <button class="filter-btn filter-muscle-btn" data-action="filter-muscle" data-muscle="glutes">Glutes</button>
+          <button class="filter-btn filter-muscle-btn" data-action="filter-muscle" data-muscle="calves">Calves</button>
         </div>
         <div id="exercise-list" class="exercise-list"></div>
       </div>
@@ -94,8 +104,8 @@
       <div class="lifestyle-section">
         <h3>Lifestyle</h3>
         <div class="lifestyle-btns">
-          <button class="btn-lifestyle btn-alcohol" data-action="log-lifestyle" data-type="alcohol">Alkohol (-10 HP)</button>
-          <button class="btn-lifestyle btn-sweets" data-action="log-lifestyle" data-type="sweets">Slatkiši (-5 HP)</button>
+          <button class="btn-lifestyle btn-alcohol" data-action="log-lifestyle" data-type="alcohol">Alcohol (-10 HP)</button>
+          <button class="btn-lifestyle btn-sweets" data-action="log-lifestyle" data-type="sweets">Sweets (-5 HP)</button>
         </div>
       </div>
 
@@ -106,29 +116,29 @@
       </div>
     </section>
 
-    <!-- Tab: Questovi -->
+    <!-- Tab: Quests -->
     <section id="tab-questovi" class="tab-panel">
-      <h2>Dnevni Questovi</h2>
+      <h2>Daily Quests</h2>
       <div id="quest-list"></div>
     </section>
 
-    <!-- Tab: Medalje -->
+    <!-- Tab: Achievements -->
     <section id="tab-medalje" class="tab-panel">
-      <h2>Medalje</h2>
+      <h2>Achievements</h2>
       <div id="achievement-list"></div>
     </section>
 
-    <!-- Tab: Vježbe -->
+    <!-- Tab: Exercises -->
     <section id="tab-vjezbe" class="tab-panel">
-      <h2>Custom Vježbe</h2>
-      <button class="btn-primary" data-action="show-add-exercise">+ Dodaj vježbu</button>
+      <h2>Custom Exercises</h2>
+      <button class="btn-primary" data-action="show-add-exercise">+ Add exercise</button>
       <div id="custom-exercise-form" style="display:none">
         <div class="form-group">
-          <label>Naziv</label>
-          <input type="text" id="ce-name" placeholder="Naziv vježbe" maxlength="30">
+          <label>Name</label>
+          <input type="text" id="ce-name" placeholder="Exercise name" maxlength="30">
         </div>
         <div class="form-group">
-          <label>Tip</label>
+          <label>Type</label>
           <select id="ce-type">
             <option value="bodyweight">Bodyweight</option>
             <option value="cardio">Cardio</option>
@@ -136,42 +146,43 @@
           </select>
         </div>
         <div class="form-group">
-          <label>Jedinica</label>
+          <label>Unit</label>
           <select id="ce-unit">
             <option value="reps">Reps</option>
-            <option value="min">Minuta</option>
+            <option value="min">Minutes</option>
             <option value="km">Km</option>
           </select>
         </div>
         <div class="form-group">
-          <label>Kalorije/jedinici</label>
+          <label>Calories per unit</label>
           <input type="number" id="ce-cal" step="0.1" min="0" value="0.5">
         </div>
         <div class="form-group">
-          <label>Primarne mišićne grupe</label>
+          <label>Primary muscle groups</label>
           <div id="ce-muscles" class="muscle-checkboxes"></div>
+          <div id="ce-muscle-weights" class="muscle-weights"></div>
         </div>
-        <button class="btn-primary" data-action="save-custom-exercise">Spremi</button>
-        <button class="btn-secondary" data-action="cancel-custom-exercise">Odustani</button>
+        <button class="btn-primary" data-action="save-custom-exercise">Save</button>
+        <button class="btn-secondary" data-action="cancel-custom-exercise">Cancel</button>
       </div>
       <div id="custom-exercise-list" class="custom-exercise-list"></div>
     </section>
 
-    <!-- Tab: Statistika -->
+    <!-- Tab: Stats -->
     <section id="tab-statistika" class="tab-panel">
-      <h2>Statistika</h2>
+      <h2>Statistics</h2>
       <div class="filter-row stats-period-row">
-        <button class="filter-btn stats-period-btn" data-action="stats-period" data-period="day">Danas</button>
-        <button class="filter-btn stats-period-btn active" data-action="stats-period" data-period="week">Tjedan</button>
-        <button class="filter-btn stats-period-btn" data-action="stats-period" data-period="month">Mjesec</button>
-        <button class="filter-btn stats-period-btn" data-action="stats-period" data-period="year">Godina</button>
+        <button class="filter-btn stats-period-btn" data-action="stats-period" data-period="day">Today</button>
+        <button class="filter-btn stats-period-btn active" data-action="stats-period" data-period="week">Week</button>
+        <button class="filter-btn stats-period-btn" data-action="stats-period" data-period="month">Month</button>
+        <button class="filter-btn stats-period-btn" data-action="stats-period" data-period="year">Year</button>
       </div>
       <div class="stats-summary" id="stats-summary"></div>
       <h3>Body Part XP</h3>
       <div id="stats-bodyparts" class="stats-breakdown"></div>
-      <h3>Vježbe</h3>
+      <h3>Exercises</h3>
       <div id="stats-exercises" class="stats-breakdown"></div>
-      <h3>Povijest treninga</h3>
+      <h3>Workout History</h3>
       <div id="workout-history" class="workout-history"></div>
     </section>
 
@@ -181,19 +192,19 @@
   <nav class="bottom-nav">
     <button class="nav-btn active" data-action="switch-tab" data-tab="trening">
       <span class="nav-icon">&#9876;</span>
-      <span>Trening</span>
+      <span>Training</span>
     </button>
     <button class="nav-btn" data-action="switch-tab" data-tab="questovi">
       <span class="nav-icon">&#9888;</span>
-      <span>Questovi</span>
+      <span>Quests</span>
     </button>
     <button class="nav-btn" data-action="switch-tab" data-tab="medalje">
       <span class="nav-icon">&#127942;</span>
-      <span>Medalje</span>
+      <span>Achievements</span>
     </button>
     <button class="nav-btn" data-action="switch-tab" data-tab="vjezbe">
       <span class="nav-icon">&#9881;</span>
-      <span>Vježbe</span>
+      <span>Exercises</span>
     </button>
     <button class="nav-btn" data-action="switch-tab" data-tab="statistika">
       <span class="nav-icon">&#128200;</span>

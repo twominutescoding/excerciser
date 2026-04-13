@@ -4,9 +4,9 @@
  * auth.js — Google Identity Services + Firebase Auth
  *
  * Flow:
- *  1. Na loadu provjeri localStorage za exc_auth (JWT credential)
- *  2. Ako nema ili je istekao -> prikaži login ekran
- *  3. Ako je validan -> dekodiraj, Firebase signIn, nastavi
+ *  1. On load check localStorage for exc_auth (JWT credential)
+ *  2. If missing or expired -> show login screen
+ *  3. If valid -> decode, Firebase signIn, continue
  */
 
 const Auth = (() => {
@@ -58,13 +58,13 @@ const Auth = (() => {
       const credential = firebase.auth.GoogleAuthProvider.credential(idToken);
       await firebase.auth().signInWithCredential(credential);
     } catch (e) {
-      console.warn('Firebase Auth sign-in neuspješan:', e);
+      console.warn('Firebase Auth sign-in failed:', e);
     }
   }
 
   return {
 
-    /** Provjeri postojeću sesiju. Vraća { email, name, picture } ili null. */
+    /** Check existing session. Returns { email, name, picture } or null. */
     check() {
       const stored = getStored();
       if (!stored) return null;
@@ -79,7 +79,7 @@ const Auth = (() => {
       };
     },
 
-    /** Callback od Google Sign-In. Vraća user objekt ili null. */
+    /** Callback from Google Sign-In. Returns user object or null. */
     async handleCredential(response) {
       const payload = decodeJwt(response.credential);
       if (!payload || !payload.email) return null;
@@ -94,7 +94,7 @@ const Auth = (() => {
       };
     },
 
-    /** Ako postoji stored credential, prijavi se u Firebase Auth. */
+    /** If a stored credential exists, sign in to Firebase Auth. */
     async restoreFirebaseAuth() {
       const stored = getStored();
       if (stored && stored.credential && !isExpired(stored)) {

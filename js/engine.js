@@ -65,6 +65,7 @@ const Engine = (() => {
         if (state.bodyParts[bodyPartId]) {
           state.bodyParts[bodyPartId].xp += xp;
           state.bodyParts[bodyPartId].lastWorkout = today;
+          state.bodyParts[bodyPartId].lastDecayApplied = null;
         }
       });
 
@@ -85,27 +86,144 @@ const Engine = (() => {
     return workoutResult;
   }
 
+  // ── Rollback ──
+
+  function rollbackExercise(state, workoutIdx, exerciseIdx) {
+    const workout = state.workoutLog[workoutIdx];
+    if (!workout) return null;
+    const ex = workout.exercises[exerciseIdx];
+    if (!ex) return null;
+
+    const workoutDate = workout.date;
+    const result = {
+      exercise: ex,
+      workoutDate,
+      workoutDeleted: false,
+      revertedQuests: [],
+      removedAchievements: [],
+    };
+
+    // 1. Revert XP per body part
+    if (ex.xpGained) {
+      Object.entries(ex.xpGained).forEach(([bpId, xp]) => {
+        const bp = state.bodyParts[bpId];
+        if (bp) bp.xp = Math.max(0, bp.xp - xp);
+      });
+    }
+
+    // 2. Remove exercise from workout (and workout itself if it became empty)
+    workout.exercises.splice(exerciseIdx, 1);
+    if (workout.exercises.length === 0) {
+      state.workoutLog.splice(workoutIdx, 1);
+      result.workoutDeleted = true;
+    } else {
+      workout.totalCalories = Math.round(
+        workout.exercises.reduce((s, e) => s + (e.calories || 0), 0)
+      );
+    }
+
+    // 3. Reset lastWorkout / lastDecayApplied for affected body parts
+    if (ex.xpGained) {
+      Object.keys(ex.xpGained).forEach(bpId => {
+        const bp = state.bodyParts[bpId];
+        if (!bp) return;
+        const lastDate = _findLastWorkoutDate(state, bpId);
+        bp.lastWorkout = lastDate;
+        if (!lastDate) bp.lastDecayApplied = null;
+      });
+    }
+
+    // 4. Roll back quest progress if quests are from the same date as the workout
+    if (state.quests.date === workoutDate && state.quests.items) {
+      state.quests.items.forEach(quest => {
+        const template = DATA.QUEST_TEMPLATES.find(t => t.id === quest.templateId);
+        if (!template || template.exerciseId !== ex.id) return;
+        quest.progress = Math.max(0, quest.progress - ex.amount);
+        if (quest.completed && quest.progress < template.targetAmount) {
+          quest.completed = false;
+          state.questsCompleted = Math.max(0, (state.questsCompleted || 0) - 1);
+          result.revertedQuests.push(template);
+        }
+      });
+    }
+
+    // 5. Recheck achievements — drop any that are no longer satisfied
+    const stats = _computeStats(state);
+    const kept = [];
+    state.achievements.forEach(achId => {
+      const ach = DATA.ACHIEVEMENTS.find(a => a.id === achId);
+      if (!ach) return; // drop unknown
+      if (ach.check(stats)) {
+        kept.push(achId);
+      } else {
+        result.removedAchievements.push(ach);
+      }
+    });
+    state.achievements = kept;
+
+    Store.save(state);
+    return result;
+  }
+
+  function _findLastWorkoutDate(state, bodyPartId) {
+    let latest = null;
+    state.workoutLog.forEach(w => {
+      const touches = w.exercises.some(e => e.xpGained && e.xpGained[bodyPartId]);
+      if (touches && (!latest || w.date > latest)) latest = w.date;
+    });
+    return latest;
+  }
+
   // ── Decay ──
 
   function applyDecay(state) {
     const today = Store.today();
     const todayMs = new Date(today).getTime();
+    const report = { totalLost: 0, totalLevelsLost: 0, perPart: [] };
 
     DATA.BODY_PART_IDS.forEach(id => {
       const bp = state.bodyParts[id];
       if (!bp || bp.xp <= 0 || !bp.lastWorkout) return;
 
-      const lastMs = new Date(bp.lastWorkout).getTime();
-      const daysSince = Math.floor((todayMs - lastMs) / 86400000);
+      // Anchor = last day we already applied decay to (or end of grace period)
+      const graceEnd = _addDays(bp.lastWorkout, DATA.DECAY_GRACE_DAYS);
+      const anchor = bp.lastDecayApplied && bp.lastDecayApplied > graceEnd
+        ? bp.lastDecayApplied
+        : graceEnd;
+      const anchorMs = new Date(anchor).getTime();
+      const newDays = Math.floor((todayMs - anchorMs) / 86400000);
 
-      if (daysSince > DATA.DECAY_GRACE_DAYS) {
-        const decayDays = daysSince - DATA.DECAY_GRACE_DAYS;
-        const decayFactor = Math.pow(1 - DATA.DECAY_RATE, decayDays);
-        bp.xp = Math.max(0, Math.round(bp.xp * decayFactor));
+      if (newDays > 0) {
+        const decayFactor = Math.pow(1 - DATA.DECAY_RATE, newDays);
+        const xpBefore = bp.xp;
+        const levelBefore = levelFromXp(xpBefore);
+        const xpAfter = Math.max(0, Math.round(xpBefore * decayFactor));
+        const levelAfter = levelFromXp(xpAfter);
+        const lost = xpBefore - xpAfter;
+        bp.xp = xpAfter;
+        bp.lastDecayApplied = today;
+
+        if (lost > 0) {
+          report.totalLost += lost;
+          report.totalLevelsLost += Math.max(0, levelBefore - levelAfter);
+          const part = DATA.BODY_PARTS.find(p => p.id === id);
+          report.perPart.push({
+            id,
+            name: part ? part.name : id,
+            lost,
+            xpBefore,
+            xpAfter,
+            levelBefore,
+            levelAfter,
+            days: newDays,
+          });
+        }
       }
     });
 
+    report.perPart.sort((a, b) => b.lost - a.lost);
     Store.save(state);
+    return report;
   }
 
   // ── Health ──
@@ -317,6 +435,7 @@ const Engine = (() => {
     xpProgress,
     overallLevel,
     processWorkout,
+    rollbackExercise,
     applyDecay,
     computeHealth,
     applyLifestylePenalty,

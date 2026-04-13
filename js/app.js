@@ -6,7 +6,7 @@ const App = (() => {
   let selectedExercises = []; // [{ exerciseId, amount }]
   let currentFilter = 'all';
   let currentMuscleFilter = 'all';
-  let selectedMuscles = new Set();
+  let selectedMuscles = new Map(); // id -> weight (0-100, relative)
   let currentStatsPeriod = 'week';
 
   // ── Init ──
@@ -65,10 +65,41 @@ const App = (() => {
 
   function _bootApp() {
     document.getElementById('onboarding').style.display = 'none';
-    Engine.applyDecay(state);
+    const decayReport = Engine.applyDecay(state);
     Engine.computeHealth(state);
     Engine.generateDailyQuests(state);
     render();
+    _maybeShowDecayReport(decayReport);
+  }
+
+  function _maybeShowDecayReport(report) {
+    if (!report || report.totalLost <= 0) return;
+    const today = Store.today();
+    if (state.lastDecayReportDate === today) return;
+
+    const body = document.getElementById('decay-modal-body');
+    body.innerHTML = `
+      <div class="decay-total">
+        <span>Total lost:</span>
+        <strong>-${report.totalLost} XP${report.totalLevelsLost > 0 ? ` · -${report.totalLevelsLost} lvl` : ''}</strong>
+      </div>
+      <ul class="decay-items">
+        ${report.perPart.map(p => `
+          <li>
+            <span class="decay-name">${p.name}</span>
+            <span class="decay-delta">-${p.lost} XP${p.levelBefore !== p.levelAfter ? ` <span class="decay-lvl">(Lv.${p.levelBefore}→${p.levelAfter})</span>` : ''}</span>
+          </li>
+        `).join('')}
+      </ul>
+    `;
+
+    document.getElementById('decay-modal').style.display = '';
+    state.lastDecayReportDate = today;
+    Store.save(state);
+  }
+
+  function _closeDecayModal() {
+    document.getElementById('decay-modal').style.display = 'none';
   }
 
   // ── Event Delegation ──
@@ -94,7 +125,18 @@ const App = (() => {
         case 'toggle-muscle': _handleToggleMuscle(btn.dataset.id); break;
         case 'stats-period': _handleStatsPeriod(btn.dataset.period); break;
         case 'logout': Auth.logout(); break;
+        case 'close-decay-modal': _closeDecayModal(); break;
+        case 'rollback-exercise':
+          _handleRollbackExercise(parseInt(btn.dataset.workoutIdx, 10), parseInt(btn.dataset.exerciseIdx, 10));
+          break;
+        case 'distribute-evenly': _handleDistributeEvenly(); break;
       }
+    });
+
+    // Live update for muscle weight sliders
+    document.addEventListener('input', (e) => {
+      const slider = e.target.closest('[data-action="muscle-weight"]');
+      if (slider) _handleMuscleWeightInput(slider.dataset.id, slider.value);
     });
 
     // Exercise card click (select/deselect)
@@ -160,7 +202,7 @@ const App = (() => {
       .filter(e => e.amount > 0);
 
     if (entries.length === 0) {
-      _toast('Unesi količinu za barem jednu vježbu!', 'blue');
+      _toast('Enter an amount for at least one exercise!', 'blue');
       return;
     }
 
@@ -169,7 +211,7 @@ const App = (() => {
     // Update quests
     const completedQuests = Engine.updateQuestProgress(state, result);
     completedQuests.forEach(q => {
-      _toast(`Quest završen: ${q.name} (+${q.xpReward} bonus XP)`, 'gold');
+      _toast(`Quest completed: ${q.name} (+${q.xpReward} bonus XP)`, 'gold');
       // Apply bonus XP distributed evenly
       const bonusPerPart = Math.round(q.xpReward / DATA.BODY_PART_IDS.length);
       DATA.BODY_PART_IDS.forEach(id => {
@@ -198,15 +240,15 @@ const App = (() => {
   function _handleLifestyle(type) {
     // Only once per type per day
     if (Engine.hasLifestyleToday(state, type)) {
-      _toast('Već zabilježeno za danas!', 'blue');
+      _toast('Already logged for today!', 'blue');
       return;
     }
 
     Store.addLifestyleEvent(state, type);
     Engine.applyLifestylePenalty(state, type);
 
-    if (type === 'alcohol') _toast(`Alkohol! -${DATA.HEALTH_ALCOHOL_PENALTY} HP`, 'blue');
-    if (type === 'sweets') _toast(`Slatkiši! -${DATA.HEALTH_SWEETS_PENALTY} HP`, 'blue');
+    if (type === 'alcohol') _toast(`Alcohol! -${DATA.HEALTH_ALCOHOL_PENALTY} HP`, 'blue');
+    if (type === 'sweets') _toast(`Sweets! -${DATA.HEALTH_SWEETS_PENALTY} HP`, 'blue');
 
     // Check achievements
     Engine.checkAchievements(state);
@@ -230,6 +272,7 @@ const App = (() => {
     const form = document.getElementById('custom-exercise-form');
     form.style.display = form.style.display === 'none' ? 'block' : 'none';
     _renderMuscleCheckboxes();
+    _renderMuscleWeights();
   }
 
   function _handleCancelCustomExercise() {
@@ -238,17 +281,19 @@ const App = (() => {
 
   function _handleSaveCustomExercise() {
     const name = document.getElementById('ce-name').value.trim();
-    if (!name) { _toast('Unesi naziv vježbe', 'blue'); return; }
+    if (!name) { _toast('Enter exercise name', 'blue'); return; }
 
     const type = document.getElementById('ce-type').value;
     const unit = document.getElementById('ce-unit').value;
     const calPerUnit = parseFloat(document.getElementById('ce-cal').value) || 0.5;
 
-    if (selectedMuscles.size === 0) { _toast('Odaberi barem jednu mišićnu grupu', 'blue'); return; }
+    if (selectedMuscles.size === 0) { _toast('Select at least one muscle group', 'blue'); return; }
 
-    const pct = 1 / selectedMuscles.size;
+    // Normalize weights so they sum to 1 (rounded to 2 decimals)
+    const totalWeight = [...selectedMuscles.values()].reduce((s, v) => s + v, 0);
+    if (totalWeight <= 0) { _toast('Set a weight > 0 for at least one muscle', 'blue'); return; }
     const muscles = {};
-    selectedMuscles.forEach(id => muscles[id] = Math.round(pct * 100) / 100);
+    selectedMuscles.forEach((w, id) => muscles[id] = Math.round((w / totalWeight) * 100) / 100);
 
     const exercise = {
       id: 'custom_' + Date.now(),
@@ -264,7 +309,8 @@ const App = (() => {
     document.getElementById('custom-exercise-form').style.display = 'none';
     document.getElementById('ce-name').value = '';
     selectedMuscles.clear();
-    _toast(`Vježba "${name}" dodana!`);
+    _renderMuscleWeights();
+    _toast(`Exercise "${name}" added!`);
     _renderCustomExercises();
     _renderExerciseList();
   }
@@ -275,13 +321,66 @@ const App = (() => {
     _renderExerciseList();
   }
 
+  function _handleRollbackExercise(workoutIdx, exerciseIdx) {
+    const workout = state.workoutLog[workoutIdx];
+    if (!workout) return;
+    const ex = workout.exercises[exerciseIdx];
+    if (!ex) return;
+
+    const ok = window.confirm(
+      `Roll back "${ex.name}" (${ex.amount} ${ex.unit}) from ${workout.date}?\n\n` +
+      `XP will be deducted, and any achievements that are no longer satisfied will be removed.`
+    );
+    if (!ok) return;
+
+    const result = Engine.rollbackExercise(state, workoutIdx, exerciseIdx);
+    if (!result) return;
+
+    _toast(`Rolled back: ${result.exercise.name}`, 'danger');
+    result.removedAchievements.forEach(a =>
+      _toast(`Achievement removed: ${a.icon} ${a.name}`, 'danger')
+    );
+    result.revertedQuests.forEach(q =>
+      _toast(`Quest "${q.name}" returned to in-progress`, 'danger')
+    );
+
+    render();
+  }
+
   function _handleToggleMuscle(id) {
     if (selectedMuscles.has(id)) {
       selectedMuscles.delete(id);
     } else {
-      selectedMuscles.add(id);
+      selectedMuscles.set(id, 50); // default weight; normalized on save
     }
     _renderMuscleCheckboxes();
+    _renderMuscleWeights();
+  }
+
+  function _handleMuscleWeightInput(id, value) {
+    const v = Math.max(0, Math.min(100, parseFloat(value) || 0));
+    selectedMuscles.set(id, v);
+    _updateMuscleWeightPercents();
+  }
+
+  function _updateMuscleWeightPercents() {
+    const container = document.getElementById('ce-muscle-weights');
+    if (!container) return;
+    const total = [...selectedMuscles.values()].reduce((s, v) => s + v, 0) || 1;
+    container.querySelectorAll('.muscle-weight-row').forEach(row => {
+      const slider = row.querySelector('.mw-slider');
+      const pctEl = row.querySelector('.mw-pct');
+      if (!slider || !pctEl) return;
+      const w = selectedMuscles.get(slider.dataset.id) || 0;
+      pctEl.textContent = `${Math.round((w / total) * 100)}%`;
+    });
+  }
+
+  function _handleDistributeEvenly() {
+    if (selectedMuscles.size === 0) return;
+    const w = Math.round(100 / selectedMuscles.size);
+    [...selectedMuscles.keys()].forEach(id => selectedMuscles.set(id, w));
+    _renderMuscleWeights();
   }
 
   // ── Render ──
@@ -305,7 +404,7 @@ const App = (() => {
 
     Charts.renderBar('hp-bar', state.health, DATA.HEALTH_MAX, 'var(--red)', 'HP');
     const form = Engine.computeForm(state);
-    Charts.renderBar('form-bar', form, 100, 'var(--blue)', 'Forma');
+    Charts.renderBar('form-bar', form, 100, 'var(--blue)', 'Form');
   }
 
   function _renderTodayCalories() {
@@ -316,7 +415,7 @@ const App = (() => {
     document.getElementById('today-calories').innerHTML = `
       <span class="today-cal-icon">&#128293;</span>
       <span class="today-cal-value">${Math.round(todayCal)}</span>
-      <span class="today-cal-label">kcal danas</span>
+      <span class="today-cal-label">kcal today</span>
     `;
   }
 
@@ -401,13 +500,13 @@ const App = (() => {
             </div>
             <span class="quest-progress-text">${Math.min(q.progress, template.targetAmount)}/${template.targetAmount}</span>
           </div>
-          <div class="quest-reward">${q.completed ? 'Završeno!' : `Nagrada: +${template.xpReward} XP`}</div>
+          <div class="quest-reward">${q.completed ? 'Completed!' : `Reward: +${template.xpReward} XP`}</div>
         </div>
       `;
     }).join('');
 
     if (quests.length === 0) {
-      container.innerHTML = '<p style="color:var(--text-dim)">Nema questova za danas.</p>';
+      container.innerHTML = '<p style="color:var(--text-dim)">No quests for today.</p>';
     }
   }
 
@@ -440,7 +539,7 @@ const App = (() => {
     `).join('');
 
     if (customs.length === 0) {
-      container.innerHTML = '<p style="color:var(--text-dim);margin-top:8px">Nema custom vježbi.</p>';
+      container.innerHTML = '<p style="color:var(--text-dim);margin-top:8px">No custom exercises.</p>';
     }
   }
 
@@ -451,6 +550,38 @@ const App = (() => {
         ${bp.name}
       </div>
     `).join('');
+  }
+
+  function _renderMuscleWeights() {
+    const container = document.getElementById('ce-muscle-weights');
+    if (!container) return;
+
+    if (selectedMuscles.size === 0) {
+      container.innerHTML = '';
+      return;
+    }
+
+    const total = [...selectedMuscles.values()].reduce((s, v) => s + v, 0) || 1;
+    const rows = [...selectedMuscles.entries()].map(([id, w]) => {
+      const bp = DATA.BODY_PARTS.find(p => p.id === id);
+      const pct = Math.round((w / total) * 100);
+      return `
+        <div class="muscle-weight-row">
+          <span class="mw-name">${bp ? bp.name : id}</span>
+          <input type="range" min="0" max="100" step="1" value="${w}"
+                 data-action="muscle-weight" data-id="${id}" class="mw-slider">
+          <span class="mw-pct">${pct}%</span>
+        </div>
+      `;
+    }).join('');
+
+    container.innerHTML = `
+      <div class="muscle-weights-header">
+        <span>XP distribution (normalized on save)</span>
+        <button type="button" class="btn-secondary btn-mini" data-action="distribute-evenly">Even</button>
+      </div>
+      ${rows}
+    `;
   }
 
   function _handleStatsPeriod(period) {
@@ -481,10 +612,10 @@ const App = (() => {
 
     // Summary cards
     document.getElementById('stats-summary').innerHTML = `
-      <div class="stat-card"><div class="stat-value">${totalWorkouts}</div><div class="stat-label">Treninga</div></div>
-      <div class="stat-card"><div class="stat-value">${Math.round(totalCalories)}</div><div class="stat-label">Kalorija</div></div>
-      <div class="stat-card"><div class="stat-value">${avgCal}</div><div class="stat-label">Avg kcal/trening</div></div>
-      <div class="stat-card"><div class="stat-value">${state.questsCompleted || 0}</div><div class="stat-label">Questova</div></div>
+      <div class="stat-card"><div class="stat-value">${totalWorkouts}</div><div class="stat-label">Workouts</div></div>
+      <div class="stat-card"><div class="stat-value">${Math.round(totalCalories)}</div><div class="stat-label">Calories</div></div>
+      <div class="stat-card"><div class="stat-value">${avgCal}</div><div class="stat-label">Avg kcal/workout</div></div>
+      <div class="stat-card"><div class="stat-value">${state.questsCompleted || 0}</div><div class="stat-label">Quests</div></div>
     `;
 
     // Body part XP breakdown
@@ -526,7 +657,7 @@ const App = (() => {
     const exList = Object.values(exMap).sort((a, b) => b.cal - a.cal);
     const exContainer = document.getElementById('stats-exercises');
     if (exList.length === 0) {
-      exContainer.innerHTML = '<p style="color:var(--text-dim)">Nema podataka za ovaj period.</p>';
+      exContainer.innerHTML = '<p style="color:var(--text-dim)">No data for this period.</p>';
     } else {
       exContainer.innerHTML = exList.map(ex => `
         <div class="stats-ex-row">
@@ -539,17 +670,34 @@ const App = (() => {
 
     // Workout history
     const history = document.getElementById('workout-history');
-    const historyLogs = [...logs].reverse().slice(0, 20);
-    history.innerHTML = historyLogs.map(w => `
-      <div class="history-card">
-        <div class="history-date">${w.date}</div>
-        <div class="history-exercises">${w.exercises.map(e => `${e.name}: ${e.amount} ${e.unit}`).join(', ')}</div>
-        <div class="history-cal">${w.totalCalories} kcal</div>
-      </div>
-    `).join('');
+    // Show newest first; keep global index in workoutLog for rollback
+    const indexed = state.workoutLog
+      .map((w, i) => ({ w, i }))
+      .filter(({ w }) => logs.includes(w));
+    const historyLogs = indexed.reverse().slice(0, 20);
 
     if (historyLogs.length === 0) {
-      history.innerHTML = '<p style="color:var(--text-dim)">Nema zabilježenih treninga za ovaj period.</p>';
+      history.innerHTML = '<p style="color:var(--text-dim)">No workouts recorded for this period.</p>';
+    } else {
+      history.innerHTML = historyLogs.map(({ w, i }) => `
+        <div class="history-card">
+          <div class="history-header">
+            <span class="history-date">${w.date}</span>
+            <span class="history-cal">${w.totalCalories} kcal</span>
+          </div>
+          <ul class="history-exercises-list">
+            ${w.exercises.map((e, ei) => `
+              <li>
+                <span class="history-ex-name">${e.name}</span>
+                <span class="history-ex-amount">${e.amount} ${e.unit}</span>
+                <button class="btn-rollback" data-action="rollback-exercise"
+                        data-workout-idx="${i}" data-exercise-idx="${ei}"
+                        title="Remove this exercise and roll back XP/achievements">&times;</button>
+              </li>
+            `).join('')}
+          </ul>
+        </div>
+      `).join('');
     }
   }
 

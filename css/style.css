@@ -123,6 +123,84 @@ body {
   margin-top: 8px;
 }
 
+/* ── Decay report modal ── */
+.decay-card {
+  border-color: var(--red);
+  box-shadow: 0 0 40px var(--red-dim);
+  text-align: left;
+  max-width: 400px;
+}
+
+.decay-card h1 {
+  color: var(--red);
+  text-align: center;
+}
+
+.decay-card p {
+  text-align: center;
+}
+
+.decay-list {
+  margin-bottom: 20px;
+}
+
+.decay-total {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 12px;
+  margin-bottom: 12px;
+  background: var(--red-dim);
+  border: 1px solid var(--red);
+  border-radius: var(--radius);
+  font-size: 0.9rem;
+}
+
+.decay-total strong {
+  color: var(--red);
+  font-size: 1rem;
+}
+
+.decay-items {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  max-height: 260px;
+  overflow-y: auto;
+}
+
+.decay-items li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
+  font-size: 0.85rem;
+}
+
+.decay-items li:last-child {
+  border-bottom: none;
+}
+
+.decay-name {
+  color: var(--text-bright);
+}
+
+.decay-delta {
+  color: var(--red);
+  font-weight: 600;
+}
+
+.decay-lvl {
+  color: var(--text-dim);
+  font-weight: 400;
+  font-size: 0.75rem;
+}
+
+.decay-card button {
+  background: var(--red);
+}
+
 /* ── Toast ── */
 
 #toast-container {
@@ -157,6 +235,12 @@ body {
 .toast.blue {
   border-color: var(--blue);
   color: var(--blue);
+}
+
+.toast.danger {
+  border-color: var(--red);
+  color: var(--red);
+  box-shadow: 0 4px 20px var(--red-dim);
 }
 
 @keyframes toast-in {
@@ -257,6 +341,25 @@ body {
 
 .xp-fill {
   background: var(--green);
+}
+
+.xp-track {
+  position: relative;
+}
+
+.xp-track .bar-fill {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+.xp-track .xp-fill {
+  z-index: 1;
+}
+
+.decay-fill {
+  background: var(--red);
+  z-index: 2;
 }
 
 .xp-bar-info {
@@ -723,6 +826,56 @@ body {
   background: var(--green-dim);
 }
 
+.muscle-weights {
+  margin-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.muscle-weights:empty {
+  display: none;
+}
+
+.muscle-weights-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.75rem;
+  color: var(--text-dim);
+  margin-bottom: 4px;
+}
+
+.muscle-weight-row {
+  display: grid;
+  grid-template-columns: 90px 1fr 44px;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.8rem;
+}
+
+.mw-name {
+  color: var(--text-bright);
+}
+
+.mw-slider {
+  width: 100%;
+  accent-color: var(--green);
+}
+
+.mw-pct {
+  text-align: right;
+  color: var(--green);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.btn-mini {
+  padding: 2px 10px;
+  font-size: 0.7rem;
+  width: auto;
+}
+
 .custom-exercise-list {
   margin-top: 16px;
   display: flex;
@@ -894,7 +1047,61 @@ body {
 .history-card .history-cal {
   font-size: 0.8rem;
   color: var(--green);
-  margin-top: 4px;
+}
+
+.history-card .history-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.history-exercises-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.history-exercises-list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0;
+  border-top: 1px solid var(--border);
+  font-size: 0.85rem;
+}
+
+.history-exercises-list li:first-child {
+  border-top: none;
+}
+
+.history-ex-name {
+  flex: 1;
+  color: var(--text-bright);
+}
+
+.history-ex-amount {
+  color: var(--text-dim);
+  font-size: 0.8rem;
+}
+
+.btn-rollback {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  background: transparent;
+  border: 1px solid var(--red-dim);
+  color: var(--red);
+  border-radius: 50%;
+  font-size: 1rem;
+  line-height: 1;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.btn-rollback:hover {
+  background: var(--red-dim);
+  border-color: var(--red);
 }
 
 /* ── Bottom Nav ── */

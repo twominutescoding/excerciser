@@ -132,17 +132,44 @@ const Charts = (() => {
     const container = document.getElementById(containerId);
     if (!container) return;
 
-    const bp = state.bodyParts[bodyPartId] || { xp: 0 };
+    const bp = state.bodyParts[bodyPartId] || { xp: 0, lastWorkout: null };
     const progress = Engine.xpProgress(bp.xp);
     const part = DATA.BODY_PARTS.find(p => p.id === bodyPartId);
+
+    // Will decay kick in tomorrow? Decay activates when daysSince > DECAY_GRACE_DAYS.
+    // So if the user hasn't trained this body part today (daysSince >= GRACE), decay starts or continues tomorrow.
+    let willDecayTomorrow = false;
+    if (bp.xp > 0) {
+      if (!bp.lastWorkout) {
+        willDecayTomorrow = true;
+      } else {
+        const todayMs = new Date(Store.today()).getTime();
+        const lastMs = new Date(bp.lastWorkout).getTime();
+        const daysSince = Math.floor((todayMs - lastMs) / 86400000);
+        willDecayTomorrow = daysSince >= DATA.DECAY_GRACE_DAYS;
+      }
+    }
+
+    // Minimum XP to neutralize one day of decay (ceil to avoid rounding to 0)
+    const decayAmount = Math.ceil(bp.xp * DATA.DECAY_RATE);
+    const decayPctRaw = progress.xpNeeded > 0 ? (decayAmount / progress.xpNeeded) * 100 : 0;
+    // Red sits at the right end of green, capped to green's width
+    const decayPctCapped = Math.max(0, Math.min(progress.percent, decayPctRaw));
+    const decayPct = willDecayTomorrow ? decayPctCapped : 0;
+    const decayLeft = willDecayTomorrow ? Math.max(0, progress.percent - decayPct) : 0;
+
+    const titleText = willDecayTomorrow
+      ? `Minimum ${decayAmount} XP today to prevent decay tomorrow`
+      : `${part ? part.name : bodyPartId}`;
 
     container.innerHTML = `
       <div class="xp-bar-info">
         <span>${part ? part.name : bodyPartId}</span>
         <span>Lv.${progress.level} (${Math.round(progress.xpIntoLevel)}/${progress.xpNeeded} XP)</span>
       </div>
-      <div class="bar-track">
+      <div class="bar-track xp-track" title="${titleText}">
         <div class="bar-fill xp-fill" style="width:${progress.percent}%"></div>
+        <div class="bar-fill decay-fill" style="left:${decayLeft}%;width:${decayPct}%"></div>
       </div>
     `;
   }
