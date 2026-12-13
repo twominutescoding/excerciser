@@ -7,57 +7,48 @@
   const pic = (x, cls = '') => { const m = P.media(x.id); return m ? `<img src="${m.gif}" alt="" loading="lazy">` : `<span class="ph">${e(x.name[0])}</span>`; };
   const heat = v => `color-mix(in srgb, var(--hot) ${Math.round(Math.min(1, v / 10) * 100)}%, var(--cool))`;
 
-  // ── Body figure from simple shapes: [part, svg tag, attrs relative to figure centre c] ──
+  // ── Body figure: anatomical muscle paths for the LEFT half, x relative to the centre line ──
+  // Each path is drawn twice: translated to the figure centre, and mirrored with scale(-1 1).
+  const OUTLINE = 'M0 42 L-7 42 C-8 47 -9 50 -12 53 C-22 56 -32 57 -40 62 C-48 67 -52 78 -53 88 C-55 100 -57 112 -58 122 '
+    + 'C-59 134 -60 146 -61 158 C-62 166 -63 172 -62 180 C-61 187 -55 189 -53 183 C-52 176 -52 168 -51 160 C-49 148 -46 136 -44 124 '
+    + 'C-43 114 -41 104 -38 96 C-37 108 -35 120 -32 134 C-31 144 -33 152 -35 160 C-37 176 -36 200 -32 226 C-31 236 -30 244 -30 252 '
+    + 'C-31 264 -32 278 -28 296 C-27 304 -25 310 -25 316 C-27 322 -20 325 -12 322 C-10 318 -11 312 -12 306 C-13 290 -14 270 -12 254 '
+    + 'C-11 240 -9 226 -6 206 C-4 192 -2 184 0 182 Z';
   const FRONT = [
-    ['shoulders', c => `<ellipse cx="${c - 34}" cy="66" rx="13" ry="12"/>`],
-    ['shoulders', c => `<ellipse cx="${c + 34}" cy="66" rx="13" ry="12"/>`],
-    ['chest', c => `<rect x="${c - 24}" y="56" width="23" height="30" rx="9"/>`],
-    ['chest', c => `<rect x="${c + 1}" y="56" width="23" height="30" rx="9"/>`],
-    ['biceps', c => `<rect x="${c - 52}" y="80" width="14" height="38" rx="7"/>`],
-    ['biceps', c => `<rect x="${c + 38}" y="80" width="14" height="38" rx="7"/>`],
-    ...[0, 1, 2].flatMap(r => [
-      ['abs', c => `<rect x="${c - 15}" y="${90 + r * 19}" width="14" height="17" rx="5"/>`],
-      ['abs', c => `<rect x="${c + 1}" y="${90 + r * 19}" width="14" height="17" rx="5"/>`],
-    ]),
-    ['quads', c => `<rect x="${c - 25}" y="176" width="22" height="68" rx="11"/>`],
-    ['quads', c => `<rect x="${c + 3}" y="176" width="22" height="68" rx="11"/>`],
-    ['calves', c => `<rect x="${c - 22}" y="252" width="16" height="54" rx="8"/>`],
-    ['calves', c => `<rect x="${c + 6}" y="252" width="16" height="54" rx="8"/>`],
+    ['shoulders', 'M-25 59 C-36 57 -47 63 -49 75 C-50 83 -49 90 -46 96 C-42 87 -36 77 -29 70 C-26 66 -25 62 -25 59 Z'],
+    ['chest', 'M-2 61 C-10 58 -20 59 -26 64 C-31 72 -33 82 -31 90 C-23 96 -12 97 -2 93 Z'],
+    ['biceps', 'M-40 96 C-47 97 -53 106 -55 117 C-54 124 -49 127 -46 124 C-43 116 -41 106 -40 96 Z'],
+    ['abs', 'M-2 99 L-12 99 C-13 104 -13 108 -12 112 L-2 112 Z'],
+    ['abs', 'M-2 115 L-12 115 C-13 120 -13 124 -12 128 L-2 128 Z'],
+    ['abs', 'M-2 131 L-12 131 C-13 137 -12 142 -10 147 C-7 150 -4 152 -2 152 Z'],
+    ['abs', 'M-15 98 C-22 98 -27 96 -30 96 C-31 110 -31 124 -30 136 C-27 144 -22 150 -16 152 C-15 134 -15 116 -15 98 Z'],
+    ['quads', 'M-31 168 C-35 184 -35 208 -30 232 C-28 242 -24 248 -18 248 C-12 244 -8 236 -7 222 C-7 206 -10 188 -16 174 C-21 168 -27 165 -31 168 Z'],
+    ['calves', 'M-28 257 C-32 270 -31 284 -27 296 C-24 300 -19 298 -17 290 C-15 278 -15 266 -17 258 C-20 254 -25 254 -28 257 Z'],
   ];
   const BACK = [
-    ['shoulders', c => `<ellipse cx="${c - 34}" cy="66" rx="13" ry="12"/>`],
-    ['shoulders', c => `<ellipse cx="${c + 34}" cy="66" rx="13" ry="12"/>`],
-    ['back', c => `<path d="M${c - 23} 56 H${c + 23} Q${c + 25} 100 ${c + 18} 132 L${c} 142 L${c - 18} 132 Q${c - 25} 100 ${c - 23} 56 Z"/>`],
-    ['triceps', c => `<rect x="${c - 52}" y="80" width="14" height="38" rx="7"/>`],
-    ['triceps', c => `<rect x="${c + 38}" y="80" width="14" height="38" rx="7"/>`],
-    ['glutes', c => `<ellipse cx="${c - 12}" cy="160" rx="13" ry="15"/>`],
-    ['glutes', c => `<ellipse cx="${c + 12}" cy="160" rx="13" ry="15"/>`],
-    ['hamstrings', c => `<rect x="${c - 25}" y="180" width="22" height="64" rx="11"/>`],
-    ['hamstrings', c => `<rect x="${c + 3}" y="180" width="22" height="64" rx="11"/>`],
-    ['calves', c => `<rect x="${c - 22}" y="252" width="16" height="54" rx="8"/>`],
-    ['calves', c => `<rect x="${c + 6}" y="252" width="16" height="54" rx="8"/>`],
+    ['back', 'M0 44 L-7 44 C-10 52 -18 56 -28 60 C-20 66 -10 74 0 86 Z'],
+    ['shoulders', 'M-29 61 C-38 59 -47 64 -49 76 C-50 84 -49 91 -46 96 C-42 86 -37 75 -31 68 Z'],
+    ['back', 'M-2 89 C-10 80 -20 70 -31 68 C-35 82 -36 100 -32 117 C-26 129 -16 136 -2 138 Z'],
+    ['back', 'M-2 141 C-12 140 -22 136 -29 130 C-31 140 -31 148 -30 153 L-2 153 Z'],
+    ['triceps', 'M-42 96 C-49 98 -55 108 -56 119 C-54 125 -49 127 -46 123 C-43 113 -41 104 -42 96 Z'],
+    ['glutes', 'M-2 157 C-12 153 -26 153 -33 161 C-37 172 -34 186 -24 190 C-14 192 -6 188 -2 182 Z'],
+    ['hamstrings', 'M-31 195 C-34 208 -33 224 -29 240 C-26 248 -20 250 -16 246 C-12 236 -9 222 -9 207 C-10 199 -14 193 -21 193 C-25 193 -29 193 -31 195 Z'],
+    ['calves', 'M-28 256 C-33 266 -32 281 -27 293 C-24 297 -20 297 -18 291 C-15 281 -14 267 -17 257 C-20 253 -25 253 -28 256 Z'],
   ];
-  const neutral = (c, front) => `
-    <circle class="n" cx="${c}" cy="28" r="16"/><rect class="n" x="${c - 6}" y="42" width="12" height="12" rx="3"/>
-    <rect class="n" x="${c - 54}" y="122" width="12" height="44" rx="6"/><rect class="n" x="${c + 42}" y="122" width="12" height="44" rx="6"/>
-    <circle class="n" cx="${c - 48}" cy="174" r="7"/><circle class="n" cx="${c + 48}" cy="174" r="7"/>
-    ${front ? `<rect class="n" x="${c - 24}" y="148" width="48" height="26" rx="12"/>` : ''}
-    <ellipse class="n" cx="${c - 14}" cy="316" rx="9" ry="5"/><ellipse class="n" cx="${c + 14}" cy="316" rx="9" ry="5"/>`;
 
   function bodyMap(ctx, opts = {}) {
     const ps = Object.fromEntries(P.parts(ctx.S).map(p => [p.id, p]));
     const hit = P.todayStats(ctx.S).muscles;
-    const shape = (list, c) => list.map(([id, f]) => {
-      const p = ps[id];
-      const cls = ['m', p.willDecay ? 'risk' : '', hit[id] > 0 ? 'hit' : '', ctx.focusPart === id ? 'sel' : ''].join(' ');
-      const svg = f(c), tag = svg.match(/^<(\w+)/)[1];
-      return svg
-        .replace(`<${tag}`, `<${tag} class="${cls}" style="fill:${heat(p.value)}" data-action="part" data-part="${id}"`)
-        .replace(/\/>$/, `><title>${p.name} · Lv ${p.level}</title></${tag}>`);
-    }).join('');
+    const sides = c => [`translate(${c} 0)`, `translate(${c} 0) scale(-1 1)`];
+    const figure = (list, c) => `<ellipse class="n" cx="${c}" cy="25" rx="13" ry="16"/>`
+      + sides(c).map(t => `<path class="n" d="${OUTLINE}" transform="${t}"/>`).join('')
+      + list.flatMap(([id, d]) => {
+        const p = ps[id];
+        const cls = ['m', p.willDecay ? 'risk' : '', hit[id] > 0 ? 'hit' : '', ctx.focusPart === id ? 'sel' : ''].join(' ');
+        return sides(c).map(t => `<path class="${cls}" style="fill:${heat(p.value)}" d="${d}" transform="${t}" data-action="part" data-part="${id}"><title>${p.name} · Lv ${p.level}</title></path>`);
+      }).join('');
     return `<svg viewBox="0 0 300 336" role="img" aria-label="Body map coloured by muscle level">
-      ${neutral(75, true)}${shape(FRONT, 75)}
-      ${neutral(225, false)}${shape(BACK, 225)}
+      ${figure(FRONT, 75)}${figure(BACK, 225)}
       <text class="map-cap" x="75" y="334" text-anchor="middle">FRONT</text><text class="map-cap" x="225" y="334" text-anchor="middle">BACK</text>
     </svg>`;
   }
@@ -119,6 +110,7 @@
     const ex = P.exercises(ctx.S).filter(x => (x.muscles[p.id] || 0) >= 0.25).sort((a, b) => b.muscles[p.id] - a.muscles[p.id]).slice(0, 6);
     const run = ctx.S.activeRun, inToday = new Set(run ? run.items.map(it => it.exerciseId) : []);
     const got = P.todayStats(ctx.S).muscles[p.id] || 0;
+    const rp = P.ready().find(r => r.part === p.id);
     return `<div class="panel muscle">
       <div class="muscle-head"><div><span class="eyebrow">${p.daysSince === null ? 'Never trained' : p.daysSince === 0 ? 'Trained today' : `Last trained ${p.daysSince} d ago`}</span><h2>${p.name}</h2></div><span class="lvl"><small>Lv</small>${p.level}</span></div>
       <div class="meter" style="height:10px"><i style="width:${p.pct}%;background:var(--plum)"></i><i class="decay" style="left:${p.decayLeft}%;width:${p.decayPct}%"></i></div>
@@ -128,6 +120,7 @@
       <div class="spread"><span class="eyebrow">Best for ${p.name.toLowerCase()}</span><span class="eyebrow">✓ = in today</span></div>
       <div class="mini-ex">${ex.map(x => `<button class="tile ${inToday.has(x.id) ? 'in' : ''}" data-action="info" data-id="${x.id}">${pic(x)}<span>${e(x.name)}<br><span class="muted mono" style="font-size:11px;padding:0">${Math.round(x.muscles[p.id] * 100)}%</span></span></button>`).join('')}</div>
       <button class="btn btn--plum" data-action="train-part" data-part="${p.id}">Choose ${p.name.toLowerCase()} exercises for today</button>
+      ${rp ? `<button class="btn btn--line" data-action="prog-add" data-id="${rp.id}">Or add “${e(rp.name)}” · ${rp.minutes} min ready-made</button>` : ''}
     </div>`;
   }
 
@@ -146,7 +139,7 @@
       if (s) s.outerHTML = editing ? progSum(P.programStats(S, curProg(ctx))) : todaySum(ts);
       return;
     }
-    box.innerHTML = editing ? progEdit(ctx) : todayView(ctx) + progList(ctx);
+    box.innerHTML = editing ? progEdit(ctx) : todayView(ctx) + progList(ctx) + readyList(S);
   }
   const curProg = ctx => ctx.S.programs.find(p => p.id === ctx.prog.id);
   const progSum = st => `<div class="sum"><div><span class="eyebrow">Full program</span><div class="big">+${st.xp} XP</div></div><div><span class="eyebrow">${st.sets} sets</span><div class="big">${st.cal} kcal</div></div></div>`;
@@ -158,8 +151,8 @@
 
   function todayView(ctx) {
     const S = ctx.S, run = S.activeRun, ts = P.todayStats(S);
-    const progs = run.programIds.map(id => S.programs.find(p => p.id === id)).filter(Boolean);
-    const one = progs.length === 1 ? progs[0] : null;
+    const progs = run.programIds.map(id => P.program(S, id)).filter(Boolean);
+    const one = progs.length === 1 && !progs[0].ready ? progs[0] : null;
     return `
       <div class="spread"><div><span class="eyebrow">${P.fmtDate(run.date)}${progs.length ? ' · ' + progs.map(p => e(p.name)).join(' + ') : ''}</span><h1>Today</h1></div>
         ${ts.all ? `<span class="mono muted">${ts.done}/${ts.all} sets</span>` : ''}</div>
@@ -189,22 +182,38 @@
   }
 
   function progList(ctx) {
-    const S = ctx.S, run = S.activeRun;
+    const S = ctx.S;
     return `
       <div class="spread" style="margin-top:18px"><h2>Programs</h2><button class="btn btn--plum btn--sm" data-action="prog-new">+ New program</button></div>
       <span class="muted" style="font-size:13px">Templates with planned sets. “Add to today” copies them into today's workout.</span>
-      ${S.programs.map(p => {
-        const st = P.programStats(S, p);
-        const added = run.programIds.includes(p.id);
-        return `<article class="panel prog">
-          <div class="spread" style="align-items:start"><div style="min-width:0"><h2>${e(p.name)}</h2>
-            <span class="muted" style="font-size:13px">${p.items.length} exercises · ${st.sets} sets · ~${st.xp} XP · ${p.lastDone ? 'last done ' + P.fmtDate(p.lastDone) : 'not done yet'}</span></div>
-            <button class="x" data-action="prog-edit" data-id="${p.id}" aria-label="Edit ${e(p.name)}" title="Edit">✎</button></div>
-          <div class="strip">${p.items.slice(0, 6).map(it => { const x = P.ex(S, it.exerciseId); return x ? pic(x) : ''; }).join('')}${p.items.length > 6 ? `<span class="more">+${p.items.length - 6}</span>` : ''}</div>
-          ${st.trains.length ? `<span class="muted" style="font-size:13px">Trains ${st.trains.map(f => f.fading ? `<span class="warn">${f.name}</span>` : f.name).join(', ')}</span>` : ''}
-          <div class="row"><button class="btn ${added ? 'btn--soft' : 'btn--plum'}" style="flex:1" data-action="prog-add" data-id="${p.id}">${added ? 'In today ✓ · add again' : 'Add to today'}</button><button class="btn btn--line" data-action="prog-edit" data-id="${p.id}">Edit</button></div>
-        </article>`;
-      }).join('') || `<div class="panel"><span class="muted">No programs yet. Create one, e.g. "Monday", add exercises and plan the sets.</span></div>`}`;
+      ${S.programs.map(p => progCard(S, p)).join('') || `<div class="panel"><span class="muted">No programs yet. Create one, e.g. "Monday", add exercises and plan the sets.</span></div>`}`;
+  }
+
+  function progCard(S, p) {
+    const st = P.programStats(S, p), run = S.activeRun;
+    const added = run.programIds.includes(p.id);
+    const meta = p.ready
+      ? `${p.style} · ~${p.minutes} min · ${st.cal} kcal · ~${st.xp} XP${p.items.some(it => (P.ex(S, it.exerciseId) || {}).type === 'weights') ? ' · dumbbells' : ''}`
+      : `${p.items.length} exercises · ${st.sets} sets · ~${st.xp} XP · ${p.lastDone ? 'last done ' + P.fmtDate(p.lastDone) : 'not done yet'}`;
+    return `<article class="panel prog">
+      <div class="spread" style="align-items:start"><div style="min-width:0"><h2>${e(p.name)}</h2>
+        <span class="muted" style="font-size:13px">${meta}</span></div>
+        ${p.ready ? '' : `<button class="x" data-action="prog-edit" data-id="${p.id}" aria-label="Edit ${e(p.name)}" title="Edit">✎</button>`}</div>
+      <div class="strip">${p.items.slice(0, 6).map(it => { const x = P.ex(S, it.exerciseId); return x ? pic(x) : ''; }).join('')}${p.items.length > 6 ? `<span class="more">+${p.items.length - 6}</span>` : ''}</div>
+      ${st.trains.length ? `<span class="muted" style="font-size:13px">Trains ${st.trains.map(f => f.fading ? `<span class="warn">${f.name}</span>` : f.name).join(', ')}</span>` : ''}
+      <div class="row"><button class="btn ${added ? 'btn--soft' : 'btn--plum'}" style="flex:1" data-action="prog-add" data-id="${p.id}">${added ? 'In today ✓ · add again' : 'Add to today'}</button>
+        ${p.ready ? `<button class="btn btn--line" data-action="prog-dup" data-id="${p.id}" title="Copy to my programs to change it">Copy</button>` : `<button class="btn btn--line" data-action="prog-edit" data-id="${p.id}">Edit</button>`}</div>
+    </article>`;
+  }
+
+  // Ready-made programs: calorie burners open, 10-minute muscle sessions folded
+  function readyList(S) {
+    const all = P.ready();
+    const group = (title, sub, list, open) => `<details class="panel achcat readycat" ${open ? 'open' : ''}><summary><span><b>${title}</b><br><span class="muted" style="font-size:13px">${sub}</span></span></summary>
+      <div class="list">${list.map(p => progCard(S, p)).join('')}</div></details>`;
+    return `<div class="spread" style="margin-top:18px"><h2>Ready-made</h2></div>
+      ${group('Burn calories', 'kcal estimated for a ~75 kg person', all.filter(p => p.group === 'burn'), true)}
+      ${group('10 minutes per muscle', 'HIIT and strength, one muscle at a time', all.filter(p => p.group === 'part'), false)}`;
   }
 
   function setsEditor(S, it, i, running) {

@@ -91,8 +91,8 @@ const App = (() => {
 
   function rerender() { V.render(ctx); }
 
-  const _prog = id => ctx.S.programs.find(p => p.id === id);
-  const _editing = () => ctx.prog.mode === 'edit' && !!_prog(ctx.prog.id);
+  const _prog = id => P.program(ctx.S, id);                             // own or ready-made
+  const _editing = () => ctx.prog.mode === 'edit' && !!_prog(ctx.prog.id) && !_prog(ctx.prog.id).ready;
   // What set/item actions edit: the program being edited, otherwise today's workout
   const _target = () => (_editing() ? _prog(ctx.prog.id) : ctx.S.activeRun);
   const _runItems = () => ctx.S.activeRun.items.map(it => ({ exerciseId: it.exerciseId, sets: it.sets.map(x => x.v) }));
@@ -299,9 +299,9 @@ const App = (() => {
         _saveRerender();
       });
     },
-    'prog-dup'(b) {
+    'prog-dup'(b) {                                                    // also "copy a ready-made program to mine"
       const p = _prog(b.dataset.id);
-      const copy = { ...JSON.parse(JSON.stringify(p)), id: 'p_' + Date.now(), name: p.name + ' (copy)', lastDone: null };
+      const copy = { id: 'p_' + Date.now(), name: p.ready ? p.name : p.name + ' (copy)', lastDone: null, items: JSON.parse(JSON.stringify(p.items)) };
       ctx.S.programs.push(copy);
       ctx.prog = { mode: 'edit', id: copy.id };
       _saveRerender();

@@ -39,8 +39,8 @@ const DATA = (() => {
     { id: 'side_plank',     name: 'Side Plank',            type: 'bodyweight', unit: 'min',  calPerUnit: 3.5,  muscles: { abs: 0.65, shoulders: 0.20, back: 0.15 } },
     { id: 'crunches',       name: 'Crunches',              type: 'bodyweight', unit: 'reps', calPerUnit: 0.3,  muscles: { abs: 0.90, back: 0.10 } },
     { id: 'leg_raises',     name: 'Leg Raises',            type: 'bodyweight', unit: 'reps', calPerUnit: 0.4,  muscles: { abs: 0.70, quads: 0.20, hamstrings: 0.10 } },
-    { id: 'mountain_climb', name: 'Mountain Climbers',     type: 'bodyweight', unit: 'reps', calPerUnit: 0.4,  muscles: { abs: 0.40, quads: 0.30, shoulders: 0.15, glutes: 0.15 } },
-    { id: 'burpees',        name: 'Burpees',               type: 'bodyweight', unit: 'reps', calPerUnit: 1.0,  muscles: { quads: 0.25, chest: 0.20, shoulders: 0.15, abs: 0.15, triceps: 0.10, glutes: 0.15 } },
+    { id: 'mountain_climb', name: 'Mountain Climbers',     type: 'bodyweight', unit: 'reps', calPerUnit: 0.25,  muscles: { abs: 0.40, quads: 0.30, shoulders: 0.15, glutes: 0.15 } },
+    { id: 'burpees',        name: 'Burpees',               type: 'bodyweight', unit: 'reps', calPerUnit: 0.7,  muscles: { quads: 0.25, chest: 0.20, shoulders: 0.15, abs: 0.15, triceps: 0.10, glutes: 0.15 } },
     { id: 'superman',       name: 'Superman',              type: 'bodyweight', unit: 'reps', calPerUnit: 0.3,  muscles: { back: 0.60, glutes: 0.25, hamstrings: 0.15 } },
 
     // ── Bodyweight (extended set, no equipment) ──
@@ -72,11 +72,11 @@ const DATA = (() => {
     { id: 'plank_twist', name: 'Plank with Twist', type: 'bodyweight', unit: 'reps', calPerUnit: 0.3, muscles: { abs: 0.75, shoulders: 0.15, back: 0.10 } },
     { id: 'reverse_plank', name: 'Reverse Plank Leg Lift', type: 'bodyweight', unit: 'reps', calPerUnit: 0.3, muscles: { glutes: 0.35, hamstrings: 0.25, abs: 0.20, shoulders: 0.20 } },
     { id: 'inchworm', name: 'Inchworm', type: 'bodyweight', unit: 'reps', calPerUnit: 0.6, muscles: { abs: 0.35, shoulders: 0.30, hamstrings: 0.20, chest: 0.15 } },
-    { id: 'jump_squats', name: 'Jump Squats', type: 'bodyweight', unit: 'reps', calPerUnit: 0.9, muscles: { quads: 0.45, glutes: 0.30, calves: 0.15, hamstrings: 0.10 } },
+    { id: 'jump_squats', name: 'Jump Squats', type: 'bodyweight', unit: 'reps', calPerUnit: 0.6, muscles: { quads: 0.45, glutes: 0.30, calves: 0.15, hamstrings: 0.10 } },
     { id: 'curtsy_lunge', name: 'Curtsy Lunge', type: 'bodyweight', unit: 'reps', calPerUnit: 0.5, muscles: { glutes: 0.45, quads: 0.40, hamstrings: 0.15 } },
     { id: 'split_squats', name: 'Split Squats', type: 'bodyweight', unit: 'reps', calPerUnit: 0.5, muscles: { quads: 0.50, glutes: 0.35, hamstrings: 0.15 } },
     { id: 'walking_lunges', name: 'Walking Lunges', type: 'bodyweight', unit: 'reps', calPerUnit: 0.55, muscles: { quads: 0.40, glutes: 0.35, hamstrings: 0.15, calves: 0.10 } },
-    { id: 'jump_lunges', name: 'Jump Lunges', type: 'bodyweight', unit: 'reps', calPerUnit: 0.9, muscles: { quads: 0.45, glutes: 0.30, calves: 0.15, hamstrings: 0.10 } },
+    { id: 'jump_lunges', name: 'Jump Lunges', type: 'bodyweight', unit: 'reps', calPerUnit: 0.6, muscles: { quads: 0.45, glutes: 0.30, calves: 0.15, hamstrings: 0.10 } },
     { id: 'pistol_squat', name: 'Pistol Squat', type: 'bodyweight', unit: 'reps', calPerUnit: 0.8, muscles: { quads: 0.55, glutes: 0.30, abs: 0.10, calves: 0.05 } },
     { id: 'sissy_squat', name: 'Sissy Squat', type: 'bodyweight', unit: 'reps', calPerUnit: 0.5, muscles: { quads: 0.85, abs: 0.15 } },
     { id: 'glute_bridge_march', name: 'Glute Bridge March', type: 'bodyweight', unit: 'reps', calPerUnit: 0.3, muscles: { glutes: 0.55, hamstrings: 0.30, abs: 0.15 } },
@@ -86,6 +86,17 @@ const DATA = (() => {
     { id: 'single_leg_calf_raise', name: 'Single-leg Calf Raise', type: 'bodyweight', unit: 'reps', calPerUnit: 0.25, muscles: { calves: 0.90, quads: 0.10 } },
     { id: 'stair_calf_raise', name: 'Calf Raise on Stairs', type: 'bodyweight', unit: 'reps', calPerUnit: 0.25, muscles: { calves: 0.95, quads: 0.05 } },
     { id: 'donkey_calf_raise', name: 'Donkey Calf Raise', type: 'bodyweight', unit: 'reps', calPerUnit: 0.25, muscles: { calves: 0.90, hamstrings: 0.10 } },
+    { id: 'nordic_curl', name: 'Nordic Hamstring Curl', type: 'bodyweight', unit: 'reps', calPerUnit: 0.6, muscles: { hamstrings: 0.75, glutes: 0.15, calves: 0.10 } },
+    { id: 'standing_leg_curl', name: 'Standing Leg Curl', type: 'bodyweight', unit: 'reps', calPerUnit: 0.2, muscles: { hamstrings: 0.80, glutes: 0.10, calves: 0.10 } },
+    { id: 'hamstring_slide', name: 'Hamstring Slide', type: 'bodyweight', unit: 'reps', calPerUnit: 0.35, muscles: { hamstrings: 0.65, glutes: 0.30, abs: 0.05 } },
+    { id: 'reverse_hyper', name: 'Reverse Hyper (bench)', type: 'bodyweight', unit: 'reps', calPerUnit: 0.35, muscles: { glutes: 0.50, hamstrings: 0.35, back: 0.15 } },
+    { id: 'pullups', name: 'Pull-ups (bar)', type: 'bodyweight', unit: 'reps', calPerUnit: 1, muscles: { back: 0.65, biceps: 0.25, shoulders: 0.10 } },
+    { id: 'chinups', name: 'Chin-ups (bar)', type: 'bodyweight', unit: 'reps', calPerUnit: 1, muscles: { back: 0.50, biceps: 0.40, shoulders: 0.10 } },
+    { id: 'inverted_row', name: 'Inverted Row (low bar)', type: 'bodyweight', unit: 'reps', calPerUnit: 0.6, muscles: { back: 0.60, biceps: 0.25, shoulders: 0.15 } },
+    { id: 'bw_standing_row', name: 'Bodyweight Standing Row', type: 'bodyweight', unit: 'reps', calPerUnit: 0.3, muscles: { back: 0.60, biceps: 0.30, shoulders: 0.10 } },
+    { id: 'lower_back_curl', name: 'Lower Back Curl', type: 'bodyweight', unit: 'reps', calPerUnit: 0.3, muscles: { back: 0.70, glutes: 0.20, hamstrings: 0.10 } },
+    { id: 'side_biceps_curl', name: 'Side-lying Biceps Curl', type: 'bodyweight', unit: 'reps', calPerUnit: 0.3, muscles: { biceps: 0.80, shoulders: 0.10, abs: 0.10 } },
+    { id: 'leg_biceps_curl', name: 'Leg-resisted Biceps Curl', type: 'bodyweight', unit: 'reps', calPerUnit: 0.25, muscles: { biceps: 0.90, shoulders: 0.10 } },
 
     // ── Cardio ──
     { id: 'walking',        name: 'Walking',               type: 'cardio', unit: 'min', calPerUnit: 4.5,  muscles: { quads: 0.25, calves: 0.30, glutes: 0.25, hamstrings: 0.20 } },
@@ -95,12 +106,18 @@ const DATA = (() => {
 
     // ── Cardio (extended set, no equipment) ──
     { id: 'jumping_jacks', name: 'Jumping Jacks', type: 'cardio', unit: 'reps', calPerUnit: 0.2, muscles: { calves: 0.35, shoulders: 0.25, quads: 0.25, glutes: 0.15 } },
-    { id: 'star_jumps', name: 'Star Jumps', type: 'cardio', unit: 'reps', calPerUnit: 0.4, muscles: { quads: 0.35, calves: 0.25, shoulders: 0.20, glutes: 0.20 } },
+    { id: 'star_jumps', name: 'Star Jumps', type: 'cardio', unit: 'reps', calPerUnit: 0.35, muscles: { quads: 0.35, calves: 0.25, shoulders: 0.20, glutes: 0.20 } },
     { id: 'high_knees', name: 'High Knees', type: 'cardio', unit: 'min', calPerUnit: 9, muscles: { quads: 0.35, abs: 0.25, calves: 0.25, glutes: 0.15 } },
-    { id: 'jack_burpees', name: 'Jack Burpees', type: 'cardio', unit: 'reps', calPerUnit: 1.2, muscles: { quads: 0.25, chest: 0.20, shoulders: 0.20, abs: 0.15, glutes: 0.10, calves: 0.10 } },
-    { id: 'skater_hops', name: 'Skater Hops', type: 'cardio', unit: 'reps', calPerUnit: 0.5, muscles: { glutes: 0.40, quads: 0.35, calves: 0.25 } },
+    { id: 'jack_burpees', name: 'Jack Burpees', type: 'cardio', unit: 'reps', calPerUnit: 0.8, muscles: { quads: 0.25, chest: 0.20, shoulders: 0.20, abs: 0.15, glutes: 0.10, calves: 0.10 } },
+    { id: 'skater_hops', name: 'Skater Hops', type: 'cardio', unit: 'reps', calPerUnit: 0.3, muscles: { glutes: 0.40, quads: 0.35, calves: 0.25 } },
     { id: 'ski_step', name: 'Ski Steps', type: 'cardio', unit: 'min', calPerUnit: 8, muscles: { quads: 0.35, glutes: 0.30, calves: 0.25, abs: 0.10 } },
     { id: 'back_forth_step', name: 'Back and Forth Step', type: 'cardio', unit: 'min', calPerUnit: 6.5, muscles: { quads: 0.35, calves: 0.30, glutes: 0.25, abs: 0.10 } },
+    { id: 'jump_rope', name: 'Jump Rope', type: 'cardio', unit: 'min', calPerUnit: 12, muscles: { calves: 0.40, quads: 0.25, glutes: 0.20, shoulders: 0.15 } },
+    { id: 'run_in_place', name: 'Running in Place', type: 'cardio', unit: 'min', calPerUnit: 9, muscles: { calves: 0.35, quads: 0.30, hamstrings: 0.20, glutes: 0.15 } },
+    { id: 'high_knee_lunge', name: 'Walking High-knee Lunge', type: 'cardio', unit: 'reps', calPerUnit: 0.5, muscles: { quads: 0.40, glutes: 0.35, hamstrings: 0.15, calves: 0.10 } },
+    { id: 'broad_jump', name: 'Broad Jump', type: 'cardio', unit: 'reps', calPerUnit: 0.6, muscles: { quads: 0.45, glutes: 0.30, calves: 0.15, hamstrings: 0.10 } },
+    { id: 'drop_jump_squat', name: 'Drop Jump Squat', type: 'cardio', unit: 'reps', calPerUnit: 0.6, muscles: { quads: 0.40, glutes: 0.40, calves: 0.10, hamstrings: 0.10 } },
+    { id: 'knee_drive', name: 'Standing Knee Drive', type: 'cardio', unit: 'reps', calPerUnit: 0.2, muscles: { quads: 0.35, abs: 0.25, glutes: 0.20, calves: 0.20 } },
 
     // ── Weights (dumbbells 2-15 kg) ──
     { id: 'db_bench_press', name: 'DB Bench Press',         type: 'weights', unit: 'reps', calPerUnit: 0.7, muscles: { chest: 0.55, triceps: 0.25, shoulders: 0.20 } },
@@ -150,8 +167,16 @@ const DATA = (() => {
     { id: 'db_spell_caster', name: 'Spell Caster', type: 'weights', unit: 'reps', calPerUnit: 0.4, muscles: { abs: 0.70, shoulders: 0.30 } },
     { id: 'db_clean', name: 'DB Clean', type: 'weights', unit: 'reps', calPerUnit: 0.9, muscles: { glutes: 0.25, hamstrings: 0.20, back: 0.20, quads: 0.15, shoulders: 0.10, biceps: 0.10 } },
     { id: 'db_snatch', name: 'One-arm DB Snatch', type: 'weights', unit: 'reps', calPerUnit: 1, muscles: { shoulders: 0.30, glutes: 0.25, hamstrings: 0.20, quads: 0.15, back: 0.10 } },
-    { id: 'db_burpee', name: 'DB Burpee', type: 'weights', unit: 'reps', calPerUnit: 1.3, muscles: { quads: 0.25, chest: 0.20, shoulders: 0.20, glutes: 0.15, abs: 0.10, triceps: 0.10 } },
+    { id: 'db_burpee', name: 'DB Burpee', type: 'weights', unit: 'reps', calPerUnit: 0.9, muscles: { quads: 0.25, chest: 0.20, shoulders: 0.20, glutes: 0.15, abs: 0.10, triceps: 0.10 } },
     { id: 'db_farmers_walk', name: "Farmer's Walk", type: 'weights', unit: 'min', calPerUnit: 7, muscles: { back: 0.30, abs: 0.25, calves: 0.20, shoulders: 0.15, quads: 0.10 } },
+    { id: 'db_incline_press', name: 'DB Incline Bench Press', type: 'weights', unit: 'reps', calPerUnit: 0.7, muscles: { chest: 0.55, shoulders: 0.30, triceps: 0.15 } },
+    { id: 'db_incline_fly', name: 'DB Incline Fly', type: 'weights', unit: 'reps', calPerUnit: 0.5, muscles: { chest: 0.70, shoulders: 0.25, biceps: 0.05 } },
+    { id: 'db_stiff_leg_deadlift', name: 'DB Stiff-leg Deadlift', type: 'weights', unit: 'reps', calPerUnit: 0.7, muscles: { hamstrings: 0.50, glutes: 0.30, back: 0.20 } },
+    { id: 'db_leg_curl', name: 'DB Lying Leg Curl', type: 'weights', unit: 'reps', calPerUnit: 0.35, muscles: { hamstrings: 0.85, calves: 0.15 } },
+    { id: 'db_seated_calf_raise', name: 'DB Seated Calf Raise', type: 'weights', unit: 'reps', calPerUnit: 0.25, muscles: { calves: 0.95, quads: 0.05 } },
+    { id: 'db_incline_row', name: 'DB Chest-supported Row', type: 'weights', unit: 'reps', calPerUnit: 0.55, muscles: { back: 0.60, biceps: 0.25, shoulders: 0.15 } },
+    { id: 'db_y_raise', name: 'DB Incline Y-raise', type: 'weights', unit: 'reps', calPerUnit: 0.35, muscles: { shoulders: 0.50, back: 0.50 } },
+    { id: 'db_jump_squat', name: 'DB Jump Squat', type: 'weights', unit: 'reps', calPerUnit: 0.7, muscles: { quads: 0.45, glutes: 0.35, calves: 0.10, hamstrings: 0.10 } },
   ];
 
   // ── RPG Constants ──
@@ -273,6 +298,39 @@ const DATA = (() => {
     check: st => (st[s.stat] || 0) >= target,
   })));
 
+  // ── Ready-made programs ── read-only templates; items: [exerciseId, ...sets]
+  // group 'burn': kcal targets by the calPerUnit estimates (≈ 75 kg person); group 'part': ~10 min per muscle (part = body part id)
+  const READY_PROGRAMS = [
+    { id: 'r_burn100', group: 'burn', name: 'Burn 100 kcal', style: 'HIIT', minutes: 16, items: [
+      ['jumping_jacks', 50, 50], ['burpees', 12, 12], ['high_knees', 1, 1, 1], ['jump_squats', 15, 15], ['mountain_climb', 30, 30], ['plank', 1]] },
+    { id: 'r_burn200', group: 'burn', name: 'Burn 200 kcal', style: 'HIIT + strength', minutes: 32, items: [
+      ['jumping_jacks', 50, 50], ['high_knees', 1, 1, 1], ['burpees', 12, 12, 12], ['jump_squats', 15, 15, 15],
+      ['mountain_climb', 30, 30, 30], ['skater_hops', 20, 20], ['jump_rope', 2, 2], ['pushups', 15, 15], ['plank', 1, 1]] },
+    { id: 'r_burn300', group: 'burn', name: 'Burn 300 kcal', style: 'Run + HIIT', minutes: 36, items: [
+      ['jumping_jacks', 40], ['running', 15], ['burpees', 15, 15, 15], ['jump_lunges', 20, 20, 20], ['mountain_climb', 30, 30], ['jump_rope', 2, 1], ['plank', 1, 1]] },
+
+    { id: 'r_chest', group: 'part', part: 'chest', name: 'Chest in 10', style: 'Strength', minutes: 10, items: [
+      ['pushups', 15, 12, 10], ['wide_pushups', 12, 10], ['decline_pushups', 10, 8], ['db_flyes', 12, 12]] },
+    { id: 'r_back', group: 'part', part: 'back', name: 'Back in 10', style: 'Strength', minutes: 10, items: [
+      ['db_one_arm_row', 12, 12], ['towel_row', 15, 15], ['reverse_pushups', 12, 12], ['superman', 15, 15]] },
+    { id: 'r_shoulders', group: 'part', part: 'shoulders', name: 'Shoulders in 10', style: 'Strength', minutes: 10, items: [
+      ['pike_pushups', 10, 8], ['db_shoulder_press', 12, 10], ['db_lateral_raise', 12, 12], ['plank_shoulder_taps', 20, 20]] },
+    { id: 'r_biceps', group: 'part', part: 'biceps', name: 'Biceps in 10', style: 'Strength', minutes: 10, items: [
+      ['db_bicep_curl', 12, 10, 10], ['db_hammer_curl', 12, 10], ['db_concentration_curl', 10, 10], ['towel_row', 15]] },
+    { id: 'r_triceps', group: 'part', part: 'triceps', name: 'Triceps in 10', style: 'Strength', minutes: 10, items: [
+      ['diamond_pushups', 10, 8], ['dips_chair', 15, 12], ['db_overhead_tricep_ext', 12, 10], ['close_grip_pushups', 10]] },
+    { id: 'r_abs', group: 'part', part: 'abs', name: 'Abs in 10', style: 'HIIT core', minutes: 10, items: [
+      ['mountain_climb', 20, 20], ['bicycle_crunch', 30, 30], ['leg_raises', 12, 12], ['russian_twist', 30], ['plank', 1]] },
+    { id: 'r_quads', group: 'part', part: 'quads', name: 'Quads in 10', style: 'HIIT legs', minutes: 10, items: [
+      ['squats', 20, 20], ['jump_squats', 12, 12], ['split_squats', 12, 12], ['wall_sit', 1]] },
+    { id: 'r_hamstrings', group: 'part', part: 'hamstrings', name: 'Hamstrings in 10', style: 'Strength', minutes: 10, items: [
+      ['nordic_curl', 6, 6], ['hamstring_slide', 12, 12], ['single_leg_bridge', 12, 12], ['standing_leg_curl', 15, 15]] },
+    { id: 'r_glutes', group: 'part', part: 'glutes', name: 'Glutes in 10', style: 'Strength', minutes: 10, items: [
+      ['glute_bridge', 20, 20], ['curtsy_lunge', 16, 16], ['side_leg_raise', 20, 20], ['glute_bridge_march', 20]] },
+    { id: 'r_calves', group: 'part', part: 'calves', name: 'Calves in 10', style: 'HIIT', minutes: 10, items: [
+      ['calf_raises', 25, 25], ['single_leg_calf_raise', 15, 15], ['jumping_jacks', 50, 50], ['stair_calf_raise', 20]] },
+  ];
+
   return {
     BODY_PARTS,
     BODY_PART_IDS,
@@ -290,6 +348,7 @@ const DATA = (() => {
     XP_MULTIPLIER,
     QUEST_TEMPLATES,
     WEEKLY_QUEST_TEMPLATES,
+    READY_PROGRAMS,
     ACHIEVEMENTS,
   };
 })();

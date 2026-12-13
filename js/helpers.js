@@ -380,6 +380,10 @@ const P = (() => {
     ];
   }
 
+  // Ready-made programs (DATA.READY_PROGRAMS) in program shape, flagged ready: read-only, never in s.programs
+  const READY = DATA.READY_PROGRAMS.map(r => ({ ...r, ready: true, lastDone: null, items: r.items.map(([exerciseId, ...sets]) => ({ exerciseId, sets })) }));
+  const program = (s, id) => (s.programs || []).find(p => p.id === id) || READY.find(p => p.id === id);
+
   function migratePrograms(s) {
     if (s.programs) return;
     if (!(s.routines || []).length) { s.programs = starterPrograms(); return; }
@@ -462,7 +466,7 @@ const P = (() => {
     rollback: (s, wi, ei) => { const r = Engine.rollbackExercise(s, wi, ei); if (r) r.revertedQuests.push(...Engine.updateWeeklyQuests(s).reverted); return r; },
     weekly: s => Engine.weeklyQuests(s),
     deleteCustom: (s, id) => Store.deleteCustomExercise(s, id),
-    defaultSets, splitAmount, sumSets, programStats, migratePrograms,
+    defaultSets, splitAmount, sumSets, programStats, migratePrograms, program, ready: () => READY,
     ensureToday, addToToday, addProgramToToday, logSets, unlogSets, forgetLogged, todayStats,
     radarSVG, toast, confirmDialog, timer, mmss, fmtDate, unitLabel, starterPrograms,
   };

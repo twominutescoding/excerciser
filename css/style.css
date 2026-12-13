@@ -272,3 +272,5 @@ button.quest { border: 0; width: 100%; text-align: left; color: var(--ink); font
 .achcat[open] summary::after { content: "▴"; }
 .achcat .awards { padding: 0 12px 12px; }
 .achcat .award { background: var(--bg); }
+.readycat .list { padding: 0 12px 12px; }
+.readycat .prog { background: var(--bg); }
