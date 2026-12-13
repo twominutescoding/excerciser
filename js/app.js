@@ -2,7 +2,7 @@
 // The view (view.js) only renders; it supplies:
 //   View.screen(name)          'login' | 'loading' | 'onboard' | 'app'
 //   View.render(ctx)           full render of the current tab
-//   View.renderPlan(ctx, o)    programs tab only (o.keepInputs: refresh totals, keep inputs)
+//   View.renderPlan(ctx, o)    workout tab only (o.keepInputs: refresh totals, keep inputs)
 //   View.renderList(ctx)       library list only
 //   View.openExercise / openAddTo / openPicker / renderPickList
 //   View.decay(report), View.celebrate(result), View.timer(left, total)
@@ -18,8 +18,8 @@ const App = (() => {
     period: 'week',
     focusPart: null,
     ce: { open: false, weights: new Map() },
-    prog: { mode: 'list', id: null },                                   // 'list' | 'edit' | 'run'
-    pick: { target: null, sel: new Set(), query: '', type: 'all' },     // exercise picker: 'edit' | 'run'
+    prog: { mode: 'list', id: null },                                   // 'list' (today + programs) | 'edit' (a program)
+    pick: { target: null, sel: new Set(), query: '', type: 'all' },     // exercise picker: 'edit' | 'run' (today)
   };
   let V = null;
 
@@ -71,14 +71,19 @@ const App = (() => {
   function _boot() {
     const S = ctx.S;
     P.migratePrograms(S);
+    P.ensureToday(S);
     const decay = Engine.applyDecay(S);
     Engine.computeHealth(S);
     Engine.generateDailyQuests(S);
+    Engine.generateWeeklyQuests(S);
+    Engine.updateWeeklyQuests(S);
+    Engine.checkAchievements(S);              // silent catch-up, e.g. when new achievements ship
     const today = Store.today();
     const showDecay = decay.totalLost > 0 && S.lastDecayReportDate !== today;
     if (showDecay) S.lastDecayReportDate = today;
     Store.save(S);
-    if (S.activeRun) { ctx.tab = 'programs'; ctx.prog = { mode: 'run', id: S.activeRun.programId }; }
+    const ts = P.todayStats(S);
+    if (ts.done < ts.all) ctx.tab = 'today';
     V.screen('app');
     rerender();
     if (showDecay) V.decay(decay);
@@ -87,8 +92,27 @@ const App = (() => {
   function rerender() { V.render(ctx); }
 
   const _prog = id => ctx.S.programs.find(p => p.id === id);
-  // What set/item actions edit: the running workout or the program being edited
-  const _target = () => (ctx.prog.mode === 'run' ? ctx.S.activeRun : _prog(ctx.prog.id));
+  const _editing = () => ctx.prog.mode === 'edit' && !!_prog(ctx.prog.id);
+  // What set/item actions edit: the program being edited, otherwise today's workout
+  const _target = () => (_editing() ? _prog(ctx.prog.id) : ctx.S.activeRun);
+  const _runItems = () => ctx.S.activeRun.items.map(it => ({ exerciseId: it.exerciseId, sets: it.sets.map(x => x.v) }));
+  function _go(tab) { ctx.tab = tab; if (tab === 'today') ctx.prog = { mode: 'list', id: null }; rerender(); scrollTo({ top: 0 }); }
+  function _reverted(r) {
+    r.revertedQuests.forEach(q => P.toast(`Quest "${q.name}" back in progress`, 'bad'));
+    r.removedAchievements.forEach(a => P.toast(`Achievement removed: ${a.icon} ${a.name}`, 'bad'));
+  }
+  function _sheetToToday(id, log) {
+    const e = P.ex(ctx.S, id);
+    const sets = Math.max(1, Math.min(20, +document.getElementById('ql-sets').value || 1));
+    const per = Math.max(0, parseFloat(document.getElementById('ql-per').value) || 0);
+    if (!per) return P.toast('Enter an amount first', 'info');
+    const refs = P.addToToday(ctx.S, id, Array(e.unit === 'reps' ? sets : 1).fill(per));
+    _closeSheet();
+    if (!log) { Store.save(ctx.S); rerender(); return P.toast(`${e.name} added to today`); }
+    const res = P.logSets(ctx.S, refs);
+    rerender();
+    if (res.ok) V.celebrate(res);
+  }
   function _saveRerender() { Store.save(ctx.S); rerender(); }
   const _newProgram = () => ({ id: 'p_' + Date.now(), name: `Program ${ctx.S.programs.length + 1}`, items: [], lastDone: null });
   const _closeSheet = () => { document.getElementById('sheet').hidden = true; };
@@ -145,6 +169,7 @@ const App = (() => {
       P.confirmDialog(`<strong>Delete "${P.esc(e.name)}"?</strong><p>Logged history keeps its XP. It is also removed from your programs.</p>`, () => {
         P.deleteCustom(ctx.S, e.id);
         ctx.S.programs.forEach(p => { p.items = p.items.filter(it => it.exerciseId !== e.id); });
+        ctx.S.activeRun.items = ctx.S.activeRun.items.filter(it => it.exerciseId !== e.id || it.sets.some(st => st.done));
         _saveRerender();
       });
     },
@@ -158,8 +183,10 @@ const App = (() => {
       P.confirmDialog(
         `<strong>Roll back ${P.esc(e.name)}?</strong><p>${e.amount} ${e.unit} from ${P.fmtDate(w.date)}. XP will be deducted, and achievements that are no longer met will be removed.</p>`,
         () => {
+          const live = w.live && ctx.S.activeRun && w.live === ctx.S.activeRun.id;
           const r = P.rollback(ctx.S, wi, ei);
           if (!r) return;
+          if (live) { P.forgetLogged(ctx.S, e.id); Store.save(ctx.S); }
           P.toast(`Rolled back: ${r.exercise.name}`, 'bad');
           r.removedAchievements.forEach(a => P.toast(`Achievement removed: ${a.icon} ${a.name}`, 'bad'));
           r.revertedQuests.forEach(q => P.toast(`Quest "${q.name}" back in progress`, 'bad'));
@@ -167,7 +194,97 @@ const App = (() => {
         });
     },
 
-    // ── Programs ──
+    // ── Today's workout: every ✓ logs that set at once ──
+    'set-done'(b) {
+      const [i, k] = b.dataset.set.split(':').map(Number);
+      const it = ctx.S.activeRun.items[i], st = it.sets[k];
+      if (st.done) { _reverted(P.unlogSets(ctx.S, [[i, k]])); return rerender(); }
+      const res = P.logSets(ctx.S, [[i, k]]);
+      if (!res.ok) return P.toast(res.msg, 'info');
+      rerender();
+      V.celebrate(res);
+      const e = P.ex(ctx.S, it.exerciseId);
+      if (e.unit === 'reps' && it.sets.some(x => !x.done)) P.timer.start(90);
+    },
+    'ex-done'(b) {
+      const i = +b.dataset.idx, it = ctx.S.activeRun.items[i];
+      const refs = it.sets.map((_, k) => [i, k]);
+      if (it.sets.every(x => x.done)) { _reverted(P.unlogSets(ctx.S, refs)); return rerender(); }
+      const res = P.logSets(ctx.S, refs);
+      if (!res.ok) return P.toast(res.msg, 'info');
+      rerender();
+      V.celebrate(res);
+    },
+    'item-move'(b) {
+      const items = _target().items, i = +b.dataset.idx, j = i + +b.dataset.dir;
+      if (j < 0 || j >= items.length) return;
+      [items[i], items[j]] = [items[j], items[i]];
+      _saveRerender();
+    },
+    'item-del'(b) {
+      const i = +b.dataset.idx, items = _target().items, it = items[i];
+      if (_editing()) { items.splice(i, 1); return _saveRerender(); }
+      const done = it.sets.map((st, k) => [i, k]).filter(([, k]) => it.sets[k].done);
+      if (!done.length) { items.splice(i, 1); return _saveRerender(); }
+      P.confirmDialog(`<strong>Remove ${P.esc(P.ex(ctx.S, it.exerciseId).name)}?</strong><p>The XP from its ${done.length} ticked set${done.length === 1 ? '' : 's'} is taken back.</p>`, () => {
+        _reverted(P.unlogSets(ctx.S, done));
+        ctx.S.activeRun.items.splice(i, 1);
+        _saveRerender();
+      });
+    },
+    'set-add'(b) {
+      const it = _target().items[+b.dataset.idx];
+      const last = it.sets[it.sets.length - 1];
+      it.sets.push(_editing() ? (last ?? 10) : { v: last ? last.v : 10, done: false });
+      _saveRerender();
+    },
+    'set-del'(b) {
+      const i = +b.dataset.idx, it = _target().items[i];
+      if (it.sets.length < 2) return;
+      const k = it.sets.length - 1;
+      if (!_editing() && it.sets[k].done) _reverted(P.unlogSets(ctx.S, [[i, k]]));
+      it.sets.pop();
+      _saveRerender();
+    },
+    'today-save'() {
+      const run = ctx.S.activeRun;
+      const p = { ..._newProgram(), name: `Workout ${P.fmtDate(run.date)}`, items: _runItems() };
+      ctx.S.programs.push(p);
+      run.programIds.push(p.id);
+      ctx.prog = { mode: 'edit', id: p.id };
+      _saveRerender(); scrollTo({ top: 0 });
+      P.toast('Saved as a program. Rename it here.');
+    },
+    'today-update'(b) {
+      const p = _prog(b.dataset.id);
+      P.confirmDialog(`<strong>Update "${P.esc(p.name)}"?</strong><p>Its exercises and sets are replaced with today's.</p>`, () => {
+        p.items = _runItems();
+        _saveRerender();
+        P.toast(`"${p.name}" updated with today's numbers`);
+      });
+    },
+    'today-clear'() {
+      const run = ctx.S.activeRun;
+      run.items = run.items.map(it => ({ ...it, sets: it.sets.filter(st => st.done) })).filter(it => it.sets.length);
+      _saveRerender();
+    },
+    // Body map → today: add the best exercises for a muscle that aren't in today yet
+    'train-part'(b) {
+      const id = b.dataset.part, have = new Set(ctx.S.activeRun.items.map(it => it.exerciseId));
+      const pick = P.exercises(ctx.S).filter(x => (x.muscles[id] || 0) >= 0.25 && !have.has(x.id))
+        .sort((a, c) => c.muscles[id] - a.muscles[id]).slice(0, 3);
+      if (!pick.length) return P.toast('Already in today', 'info');
+      pick.forEach(x => P.addToToday(ctx.S, x.id, P.defaultSets(x)));
+      Store.save(ctx.S);
+      _go('today');
+      P.toast(`${P.part(id).name}: added ${pick.map(x => x.name).join(', ')}`);
+    },
+    'goto-part'(b) { ctx.focusPart = b.dataset.part; _go('body'); },
+    // From the exercise sheet
+    'today-add'(b) { _sheetToToday(b.dataset.id, false); },
+    'today-log'(b) { _sheetToToday(b.dataset.id, true); },
+
+    // ── Programs (templates) ──
     'prog-new'() {
       const p = _newProgram();
       ctx.S.programs.push(p);
@@ -193,85 +310,24 @@ const App = (() => {
       ctx.prog = { mode: 'edit', id: copy.id };
       _saveRerender();
     },
-    'item-move'(b) {
-      const items = _target().items, i = +b.dataset.idx, j = i + +b.dataset.dir;
-      if (j < 0 || j >= items.length) return;
-      [items[i], items[j]] = [items[j], items[i]];
-      _saveRerender();
-    },
-    'item-del'(b) { _target().items.splice(+b.dataset.idx, 1); _saveRerender(); },
-    'set-add'(b) {
-      const it = _target().items[+b.dataset.idx];
-      const last = it.sets[it.sets.length - 1];
-      it.sets.push(ctx.prog.mode === 'run' ? { v: last ? last.v : 10, done: false } : (last ?? 10));
-      _saveRerender();
-    },
-    'set-del'(b) { const it = _target().items[+b.dataset.idx]; if (it.sets.length > 1) it.sets.pop(); _saveRerender(); },
-
-    'prog-start'(b) {
-      const start = () => {
-        const p = _prog(b.dataset.id);
-        if (!p.items.length) return P.toast('Add exercises to this program first', 'info');
-        ctx.S.activeRun = { programId: p.id, items: p.items.map(it => ({ exerciseId: it.exerciseId, sets: it.sets.map(v => ({ v, done: false })) })) };
-        ctx.prog = { mode: 'run', id: p.id };
-        _saveRerender(); scrollTo({ top: 0 });
-      };
-      const run = ctx.S.activeRun;
-      if (run && run.programId !== b.dataset.id) {
-        return P.confirmDialog(`<strong>Discard the workout in progress?</strong><p>${P.esc(_prog(run.programId)?.name || 'Workout')} has unlogged sets.</p>`, start);
-      }
-      run ? actions['run-open']() : start();
-    },
-    'run-open'() { if (!ctx.S.activeRun) return; ctx.prog = { mode: 'run', id: ctx.S.activeRun.programId }; rerender(); scrollTo({ top: 0 }); },
-    'set-done'(b) {
-      const [i, k] = b.dataset.set.split(':').map(Number);
-      const it = ctx.S.activeRun.items[i], st = it.sets[k];
-      st.done = !st.done;
-      _saveRerender();
-      const e = P.ex(ctx.S, it.exerciseId);
-      if (st.done && e.unit === 'reps' && it.sets.some(x => !x.done)) P.timer.start(90);
-    },
-    'ex-done'(b) {
-      const it = ctx.S.activeRun.items[+b.dataset.idx];
-      const all = it.sets.every(x => x.done);
-      it.sets.forEach(x => { x.done = !all; });
-      _saveRerender();
-    },
-    'run-finish'() {
-      const run = ctx.S.activeRun, p = _prog(run.programId);
-      const st = P.runStats(ctx.S, run);
-      if (!st.entries.length) return P.toast('Tick at least one set first', 'info');
-      const update = document.getElementById('run-update')?.checked;
-      const res = P.logWorkout(ctx.S, st.entries);
-      if (p) {
-        p.lastDone = Store.today();
-        if (update) p.items = run.items.map(it => ({ exerciseId: it.exerciseId, sets: it.sets.map(x => x.v) }));
-      }
-      ctx.S.activeRun = null;
-      P.timer.stop();
+    'prog-add'(b) {
+      const p = _prog(b.dataset.id);
+      if (!p.items.length) return P.toast('Add exercises to this program first', 'info');
+      P.addProgramToToday(ctx.S, p);
       ctx.prog = { mode: 'list', id: null };
-      _saveRerender(); scrollTo({ top: 0 });
-      V.celebrate(res);
-      if (update && p) P.toast(`"${p.name}" updated with today's numbers`);
-    },
-    'run-discard'() {
-      P.confirmDialog('<strong>Discard this workout?</strong><p>Nothing will be logged.</p>', () => {
-        ctx.S.activeRun = null;
-        P.timer.stop();
-        ctx.prog = { mode: 'list', id: null };
-        _saveRerender();
-      });
+      Store.save(ctx.S);
+      _go('today');
+      P.toast(`${p.name} added to today`);
     },
 
-    // Exercise picker (multi-select) for the program editor or a running workout
+    // Exercise picker (multi-select) for the program editor or today's workout
     'pick-open'(b) { ctx.pick = { target: b.dataset.target, sel: new Set(), query: '', type: 'all' }; V.openPicker(ctx); },
     'pick-toggle'(b) { const s = ctx.pick.sel, id = b.dataset.id; s.has(id) ? s.delete(id) : s.add(id); V.renderPickList(ctx); },
     'pick-type'(b) { ctx.pick.type = b.dataset.type; V.openPicker(ctx); },
     'pick-add'() {
-      const items = _target().items;
       ctx.pick.sel.forEach(id => {
         const sets = P.defaultSets(P.ex(ctx.S, id));
-        items.push({ exerciseId: id, sets: ctx.prog.mode === 'run' ? sets.map(v => ({ v, done: false })) : sets });
+        _editing() ? _target().items.push({ exerciseId: id, sets }) : P.addToToday(ctx.S, id, sets);
       });
       _closeSheet();
       P.toast(`Added ${ctx.pick.sel.size} exercise${ctx.pick.sel.size === 1 ? '' : 's'}`);
@@ -288,16 +344,6 @@ const App = (() => {
       _closeSheet();
       P.toast(`${P.ex(ctx.S, id).name} → ${p.name}`);
       _saveRerender();
-    },
-    'quick-log'(b) {
-      const e = P.ex(ctx.S, b.dataset.id);
-      const sets = +document.getElementById('ql-sets').value || 1;
-      const per = +document.getElementById('ql-per').value || 0;
-      const res = P.logWorkout(ctx.S, [{ exerciseId: e.id, amount: e.unit === 'reps' ? sets * per : per }]);
-      if (!res.ok) return P.toast(res.msg, 'info');
-      _closeSheet();
-      rerender();
-      V.celebrate(res);
     },
 
     // ── Rest timer ──
@@ -320,6 +366,7 @@ const App = (() => {
       if (e.target.closest('[data-close]')) e.target.closest('[data-dismiss]').hidden = true;
       const b = e.target.closest('[data-action]');
       if (!b || b.disabled) return;
+      if (ctx.S && ctx.S.activeRun && ctx.S.activeRun !== P.ensureToday(ctx.S)) { Store.save(ctx.S); return rerender(); }   // past midnight: a new day, a new workout
       const fn = actions[b.dataset.action];
       if (fn) { e.preventDefault(); fn(b); }
     });
@@ -339,7 +386,8 @@ const App = (() => {
         const [i, k] = t.dataset.progSet.split(':').map(Number);
         const v = Math.max(0, parseFloat(t.value) || 0);
         const sets = _target().items[i].sets;
-        ctx.prog.mode === 'run' ? (sets[k].v = v) : (sets[k] = v);
+        if (!_editing() && sets[k].done) return;                    // ticked sets are logged; untick to change
+        _editing() ? (sets[k] = v) : (sets[k].v = v);
         Store.save(ctx.S);
         V.renderPlan(ctx, { keepInputs: true });
       }

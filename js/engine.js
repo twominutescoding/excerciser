@@ -88,7 +88,8 @@ const Engine = (() => {
 
   // ── Rollback ──
 
-  function rollbackExercise(state, workoutIdx, exerciseIdx) {
+  // part (optional): { amount, calories, xpGained } — undo only that slice of the entry (one set)
+  function rollbackExercise(state, workoutIdx, exerciseIdx, part) {
     const workout = state.workoutLog[workoutIdx];
     if (!workout) return null;
     const ex = workout.exercises[exerciseIdx];
@@ -103,17 +104,26 @@ const Engine = (() => {
       removedAchievements: [],
     };
 
+    const gained = (part && part.xpGained) || ex.xpGained;
+    const partial = !!part && part.amount < ex.amount - 1e-9;
+
     // 1. Revert XP per body part
-    if (ex.xpGained) {
-      Object.entries(ex.xpGained).forEach(([bpId, xp]) => {
+    if (gained) {
+      Object.entries(gained).forEach(([bpId, xp]) => {
         const bp = state.bodyParts[bpId];
         if (bp) bp.xp = Math.max(0, bp.xp - xp);
       });
     }
 
-    // 2. Remove exercise from workout (and workout itself if it became empty)
-    workout.exercises.splice(exerciseIdx, 1);
-    if (workout.exercises.length === 0) {
+    // 2. Shrink the entry, or remove it (and the workout itself if it became empty)
+    if (partial) {
+      ex.amount = Math.round((ex.amount - part.amount) * 100) / 100;
+      ex.calories = Math.max(0, (ex.calories || 0) - (part.calories || 0));
+      Object.entries(gained || {}).forEach(([bpId, xp]) => { ex.xpGained[bpId] = Math.max(0, (ex.xpGained[bpId] || 0) - xp); });
+    } else {
+      workout.exercises.splice(exerciseIdx, 1);
+    }
+    if (!partial && workout.exercises.length === 0) {
       state.workoutLog.splice(workoutIdx, 1);
       result.workoutDeleted = true;
     } else {
@@ -123,8 +133,8 @@ const Engine = (() => {
     }
 
     // 3. Reset lastWorkout / lastDecayApplied for affected body parts
-    if (ex.xpGained) {
-      Object.keys(ex.xpGained).forEach(bpId => {
+    if (gained) {
+      Object.keys(gained).forEach(bpId => {
         const bp = state.bodyParts[bpId];
         if (!bp) return;
         const lastDate = _findLastWorkoutDate(state, bpId);
@@ -137,8 +147,8 @@ const Engine = (() => {
     if (state.quests.date === workoutDate && state.quests.items) {
       state.quests.items.forEach(quest => {
         const template = DATA.QUEST_TEMPLATES.find(t => t.id === quest.templateId);
-        if (!template || !ex.xpGained) return;
-        const xpForPart = ex.xpGained[template.bodyPartId] || 0;
+        if (!template || !gained) return;
+        const xpForPart = gained[template.bodyPartId] || 0;
         if (xpForPart === 0) return;
         quest.progress = Math.max(0, quest.progress - xpForPart);
         if (quest.completed && quest.progress < template.targetXp) {
@@ -291,17 +301,21 @@ const Engine = (() => {
 
   // ── Quests ──
 
+  // Three quests a day for the three weakest muscles (lowest XP); ties are broken by a daily seed
   function generateDailyQuests(state) {
     const today = Store.today();
 
     // If quests already generated for today, return existing
     if (state.quests.date === today) return state.quests.items;
 
-    // Seeded pseudo-random based on date
     const seed = _dateToSeed(today);
-    const shuffled = [...DATA.QUEST_TEMPLATES].sort((a, b) => _seededRandom(seed + a.id.length) - _seededRandom(seed + b.id.length));
+    const xp = t => state.bodyParts[t.bodyPartId]?.xp || 0;
+    const weakest = DATA.QUEST_TEMPLATES
+      .map((t, i) => ({ t, r: _seededRandom(seed + i) }))
+      .sort((a, b) => (xp(a.t) - xp(b.t)) || (a.r - b.r))
+      .map(x => x.t);
 
-    const dailyQuests = shuffled.slice(0, 3).map(template => ({
+    const dailyQuests = weakest.slice(0, 3).map(template => ({
       templateId: template.id,
       progress: 0,
       completed: false,
@@ -310,6 +324,82 @@ const Engine = (() => {
     state.quests = { date: today, items: dailyQuests };
     Store.save(state);
     return dailyQuests;
+  }
+
+  // ── Weekly quests ── progress is derived from the week's workoutLog, so ticks and rollbacks both count
+  function _weekStart(iso) {
+    const dow = (new Date(iso + 'T00:00:00Z').getUTCDay() + 6) % 7;   // Monday = 0
+    return _addDays(iso, -dow);
+  }
+
+  function generateWeeklyQuests(state) {
+    const week = _weekStart(Store.today());
+    if (state.weekly && state.weekly.week === week) return state.weekly;
+    const seed = _dateToSeed(week);
+    const xp = id => state.bodyParts[id]?.xp || 0;
+    const weakest = DATA.BODY_PART_IDS
+      .map((id, i) => ({ id, r: _seededRandom(seed + i) }))
+      .sort((a, b) => (xp(a.id) - xp(b.id)) || (a.r - b.r))[0].id;
+    const rest = DATA.WEEKLY_QUEST_TEMPLATES.filter(t => t.id !== 'w_weak')
+      .map((t, i) => ({ t, r: _seededRandom(seed * 3 + i * 7) }))
+      .sort((a, b) => a.r - b.r).slice(0, 2).map(x => x.t);
+    state.weekly = {
+      week,
+      items: [{ templateId: 'w_weak', part: weakest, completed: false }, ...rest.map(t => ({ templateId: t.id, completed: false }))],
+    };
+    Store.save(state);
+    return state.weekly;
+  }
+
+  function weeklyQuests(state) {
+    const w = generateWeeklyQuests(state);
+    const today = Store.today();
+    const dates = Array.from({ length: 7 }, (_, i) => _addDays(w.week, i));
+    // cumulative stats after each day of the week
+    const cum = dates.map(d => _computeStats({ ...state, workoutLog: state.workoutLog.filter(l => l.date >= w.week && l.date <= d) }));
+    const items = w.items.map(item => {
+      const t = DATA.WEEKLY_QUEST_TEMPLATES.find(x => x.id === item.templateId);
+      if (!t) return null;
+      const stat = t.id === 'w_weak' ? 'xp_' + item.part : t.stat;
+      const pname = item.part ? DATA.BODY_PARTS.find(p => p.id === item.part).name : '';
+      const at = i => cum[i][stat] || 0;
+      const progress = at(6);
+      const fmt = n => Math.round(n).toLocaleString('en-US');
+      return {
+        ...item, ...t, stat,
+        name: item.part ? `${t.name}: ${pname}` : t.name,
+        desc: t.desc(fmt(t.target), pname),
+        progress, pct: Math.min(100, (progress / t.target) * 100),
+        progressLabel: fmt(Math.min(progress, t.target)), targetLabel: fmt(t.target),
+        perDay: dates.map((d, i) => ({
+          date: d, label: 'MTWTFSS'[i], future: d > today, today: d === today,
+          share: Math.min(1, Math.max(0, at(i) - (i ? at(i - 1) : 0)) / t.target).toFixed(3),
+        })),
+      };
+    }).filter(Boolean);
+    return { week: w.week, items, daysLeft: dates.filter(d => d >= today).length };
+  }
+
+  // Marks weekly quests done (bonus XP like daily quests) or back in progress after a rollback
+  function updateWeeklyQuests(state) {
+    const { items } = weeklyQuests(state);
+    const completed = [], reverted = [];
+    items.forEach(q => {
+      const item = state.weekly.items.find(i => i.templateId === q.templateId);
+      if (!item.completed && q.progress >= q.target) {
+        item.completed = true;
+        state.questsCompleted = (state.questsCompleted || 0) + 1;
+        const bonus = Math.round(q.xpReward / DATA.BODY_PART_IDS.length);
+        DATA.BODY_PART_IDS.forEach(id => { state.bodyParts[id].xp += bonus; });
+        completed.push(q);
+      } else if (item.completed && q.progress < q.target) {
+        item.completed = false;
+        state.questsCompleted = Math.max(0, (state.questsCompleted || 0) - 1);
+        reverted.push(q);
+      }
+    });
+    Store.save(state);
+    return { completed, reverted };
   }
 
   function updateQuestProgress(state, workoutResult) {
@@ -356,33 +446,68 @@ const Engine = (() => {
     return newlyUnlocked;
   }
 
+  // Flat stats object read by DATA.ACHIEVEMENTS (each achievement: stat key + target)
   function _computeStats(state) {
     const levels = DATA.BODY_PART_IDS.map(id => levelFromXp(state.bodyParts[id]?.xp || 0));
-    const totalCalories = state.workoutLog.reduce((sum, w) => sum + (w.totalCalories || 0), 0);
-
-    // Exercise totals
-    const exerciseTotals = {};
-    state.workoutLog.forEach(w => {
-      w.exercises.forEach(ex => {
-        exerciseTotals[ex.id] = (exerciseTotals[ex.id] || 0) + ex.amount;
-      });
-    });
-
-    // Streak calculation
-    const streak = _calculateStreak(state);
-
-    return {
-      totalWorkouts: state.workoutLog.length,
-      maxBodyPartLevel: Math.max(...levels, 0),
-      minBodyPartLevel: Math.min(...levels, 0),
-      streak,
-      totalCalories,
+    const all = [...DATA.EXERCISES, ...(state.customExercises || [])];
+    const byId = Object.fromEntries(all.map(e => [e.id, e]));
+    const st = {
+      workouts: state.workoutLog.length,
+      streak: _calculateStreak(state),
+      calories: 0, bestDayCal: 0,
+      quests: state.questsCompleted || 0,
+      overall: overallLevel(state),
+      maxLevel: Math.max(0, ...levels),
+      minLevel: Math.min(...levels),
       health: state.health,
       form: computeForm(state),
-      questsCompleted: state.questsCompleted || 0,
-      exerciseTotals,
-      overallLevel: overallLevel(state),
+      programs: (state.programs || []).length,
+      customEx: (state.customExercises || []).length,
+      pushups: 0, squats: 0, lunges: 0, burpees: 0, curls: 0, abReps: 0, jacks: 0, plankMin: 0, runMin: 0,
+      cardioMin: 0, weightReps: 0, bwReps: 0, totalReps: 0,
+      distinctEx: 0, bestDayEx: 0, bestDayMuscles: 0, activeDays: 0,
+      exerciseTotals: {},
     };
+    DATA.BODY_PART_IDS.forEach((id, i) => { st['lvl_' + id] = levels[i]; st['xp_' + id] = 0; });
+
+    const days = {};
+    state.workoutLog.forEach(w => {
+      const d = days[w.date] || (days[w.date] = { cal: 0, ex: new Set(), muscles: new Set() });
+      d.cal += w.totalCalories || 0;
+      st.calories += w.totalCalories || 0;
+      w.exercises.forEach(x => {
+        const id = x.id, amt = x.amount || 0, def = byId[id] || { type: '', unit: x.unit };
+        st.exerciseTotals[id] = (st.exerciseTotals[id] || 0) + amt;
+        d.ex.add(id);
+        Object.entries(x.xpGained || {}).forEach(([bp, v]) => {
+          if (('xp_' + bp) in st) st['xp_' + bp] += v;
+          if (v > 0) d.muscles.add(bp);
+        });
+        const reps = x.unit === 'reps';
+        if (reps) st.totalReps += amt;
+        if (reps && def.type === 'weights') st.weightReps += amt;
+        if (reps && def.type === 'bodyweight') st.bwReps += amt;
+        if (def.type === 'cardio' && x.unit === 'min') st.cardioMin += amt;
+        if (id.includes('pushup')) st.pushups += amt;
+        if (id.includes('squat')) st.squats += amt;
+        if (id.includes('lunge')) st.lunges += amt;
+        if (id.includes('burpee')) st.burpees += amt;
+        if (id.startsWith('db_') && id.includes('curl')) st.curls += amt;
+        if (id.includes('crunch') || id.includes('situp')) st.abReps += amt;
+        if (id === 'jumping_jacks' || id === 'star_jumps') st.jacks += amt;
+        if (id.includes('plank') && x.unit === 'min') st.plankMin += amt;
+        if ((id === 'running' || id === 'treadmill') && x.unit === 'min') st.runMin += amt;
+      });
+    });
+    Object.values(days).forEach(d => {
+      st.bestDayCal = Math.max(st.bestDayCal, d.cal);
+      st.bestDayEx = Math.max(st.bestDayEx, d.ex.size);
+      st.bestDayMuscles = Math.max(st.bestDayMuscles, d.muscles.size);
+    });
+    st.activeDays = Object.keys(days).length;
+    st.musclesHit = DATA.BODY_PART_IDS.filter(id => st['xp_' + id] > 0).length;
+    st.distinctEx = Object.keys(st.exerciseTotals).length;
+    return st;
   }
 
   function _calculateStreak(state) {
@@ -447,5 +572,9 @@ const Engine = (() => {
     generateDailyQuests,
     updateQuestProgress,
     checkAchievements,
+    achievementStats: _computeStats,
+    generateWeeklyQuests,
+    weeklyQuests,
+    updateWeeklyQuests,
   };
 })();

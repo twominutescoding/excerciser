@@ -186,29 +186,92 @@ const DATA = (() => {
     { id: 'q_calves_xp',     name: 'Calf Challenge',     desc: 'Earn 50 Calves XP',           bodyPartId: 'calves',     targetXp: 50,  xpReward: 60 },
   ];
 
-  // ── Achievements ──
-  const ACHIEVEMENTS = [
-    { id: 'a_first_workout',   name: 'First Step',          desc: 'Complete your first workout',              icon: '⭐', check: (s) => s.totalWorkouts >= 1 },
-    { id: 'a_10_workouts',     name: 'Dedicated',           desc: 'Complete 10 workouts',                     icon: '🔥', check: (s) => s.totalWorkouts >= 10 },
-    { id: 'a_50_workouts',     name: 'Fitness Maniac',      desc: 'Complete 50 workouts',                     icon: '🏆', check: (s) => s.totalWorkouts >= 50 },
-    { id: 'a_100_workouts',    name: 'Legend',              desc: 'Complete 100 workouts',                    icon: '👑', check: (s) => s.totalWorkouts >= 100 },
-    { id: 'a_level5_any',      name: 'Rising Star',         desc: 'Reach level 5 on any body part',           icon: '🌟', check: (s) => s.maxBodyPartLevel >= 5 },
-    { id: 'a_level10_any',     name: 'Elite Warrior',       desc: 'Reach level 10 on any body part',          icon: '⚔️', check: (s) => s.maxBodyPartLevel >= 10 },
-    { id: 'a_all_level3',      name: 'Balanced Fighter',    desc: 'All body parts at level 3+',               icon: '⚖️', check: (s) => s.minBodyPartLevel >= 3 },
-    { id: 'a_all_level5',      name: 'Complete Warrior',    desc: 'All body parts at level 5+',               icon: '🛡️', check: (s) => s.minBodyPartLevel >= 5 },
-    { id: 'a_streak_3',        name: 'Hat-trick',           desc: '3-day workout streak',                     icon: '🎩', check: (s) => s.streak >= 3 },
-    { id: 'a_streak_7',        name: 'Week Warrior',        desc: '7-day workout streak',                     icon: '📅', check: (s) => s.streak >= 7 },
-    { id: 'a_streak_30',       name: 'Month of Discipline', desc: '30-day workout streak',                    icon: '💎', check: (s) => s.streak >= 30 },
-    { id: 'a_1000cal',         name: 'Calorie Burner',      desc: 'Burn 1000 calories total',                 icon: '🔥', check: (s) => s.totalCalories >= 1000 },
-    { id: 'a_5000cal',         name: 'Thermonuclear',       desc: 'Burn 5000 calories total',                 icon: '☢️', check: (s) => s.totalCalories >= 5000 },
-    { id: 'a_health_100',      name: 'Peak Performance',    desc: 'Reach 100 HP',                             icon: '💚', check: (s) => s.health >= 100 },
-    { id: 'a_form_100',        name: 'Top Form',            desc: 'Reach 100% form',                          icon: '📈', check: (s) => s.form >= 100 },
-    { id: 'a_quest_10',        name: 'Quest Hunter',        desc: 'Complete 10 quests',                       icon: '📜', check: (s) => s.questsCompleted >= 10 },
-    { id: 'a_quest_50',        name: 'Quest Master',        desc: 'Complete 50 quests',                       icon: '🗺️', check: (s) => s.questsCompleted >= 50 },
-    { id: 'a_1000_pushups',    name: 'Push-up Lord',        desc: '1000 push-ups total (all variants)',       icon: '💪', check: (s) => ((s.exerciseTotals.pushups || 0) + (s.exerciseTotals.diamond_pushups || 0) + (s.exerciseTotals.wide_pushups || 0) + (s.exerciseTotals.pike_pushups || 0)) >= 1000 },
-    { id: 'a_overall_5',       name: 'True Athlete',        desc: 'Reach overall level 5',                    icon: '🎖️', check: (s) => s.overallLevel >= 5 },
-    { id: 'a_overall_10',      name: 'RPG Champion',        desc: 'Reach overall level 10',                   icon: '🏅', check: (s) => s.overallLevel >= 10 },
+  // ── Weekly quests ── Monday to Sunday, progress = the week's logged workouts (stat keys as in achievements).
+  // Every week: one for the weakest muscle (w_weak, part picked on Monday) + two seeded from the rest.
+  const WEEKLY_QUEST_TEMPLATES = [
+    { id: 'w_weak',    name: 'Weak Spot',     stat: 'xp_',        target: 1500, xpReward: 300, desc: (t, p) => `Earn ${t} ${p} XP this week` },
+    { id: 'w_reps',    name: 'Rep Mountain',  stat: 'totalReps',  target: 1500, xpReward: 300, desc: t => `${t} reps of anything this week` },
+    { id: 'w_kcal',    name: 'Furnace Week',  stat: 'calories',   target: 2000, xpReward: 300, desc: t => `Burn ${t} kcal this week` },
+    { id: 'w_days',    name: 'Five-Day Week', stat: 'activeDays', target: 5,    xpReward: 300, desc: t => `Train on ${t} different days` },
+    { id: 'w_cardio',  name: 'Cardio Week',   stat: 'cardioMin',  target: 90,   xpReward: 250, desc: t => `${t} minutes of cardio` },
+    { id: 'w_pushups', name: 'Push-up Week',  stat: 'pushups',    target: 300,  xpReward: 250, desc: t => `${t} push-ups (any variant)` },
+    { id: 'w_squats',  name: 'Squat Week',    stat: 'squats',     target: 400,  xpReward: 250, desc: t => `${t} squats (any variant)` },
+    { id: 'w_core',    name: 'Core Week',     stat: 'abReps',     target: 400,  xpReward: 250, desc: t => `${t} crunches & sit-ups` },
+    { id: 'w_muscles', name: 'Full Coverage', stat: 'musclesHit', target: 10,   xpReward: 300, desc: t => `Train all ${t} muscles this week` },
+    { id: 'w_weights', name: 'Iron Week',     stat: 'weightReps', target: 600,  xpReward: 250, desc: t => `${t} dumbbell reps` },
   ];
+
+  // ── Achievements ── 200, generated from series: { stat, targets, names } → one achievement per target.
+  // Stats come from Engine.achievementStats(). Legacy ids are kept so unlocked ones stay unlocked.
+  const LEGACY_ACH = {
+    'workouts:1': 'a_first_workout', 'workouts:10': 'a_10_workouts', 'workouts:50': 'a_50_workouts', 'workouts:100': 'a_100_workouts',
+    'maxLevel:5': 'a_level5_any', 'maxLevel:10': 'a_level10_any', 'minLevel:3': 'a_all_level3', 'minLevel:5': 'a_all_level5',
+    'streak:3': 'a_streak_3', 'streak:7': 'a_streak_7', 'streak:30': 'a_streak_30',
+    'calories:1000': 'a_1000cal', 'calories:5000': 'a_5000cal', 'health:100': 'a_health_100', 'form:100': 'a_form_100',
+    'quests:10': 'a_quest_10', 'quests:50': 'a_quest_50', 'pushups:1000': 'a_1000_pushups', 'overall:5': 'a_overall_5', 'overall:10': 'a_overall_10',
+  };
+  const TIER = ['Bronze', 'Silver', 'Gold', 'Platinum'];
+  const fmtN = n => n >= 1000 ? (n % 1000 ? (n / 1000).toFixed(1) : n / 1000) + 'k' : n;
+  const partName = id => BODY_PARTS.find(p => p.id === id).name;
+  const partIcon = id => BODY_PARTS.find(p => p.id === id).icon;
+  const ACH_SERIES = [
+    { cat: 'Workouts', stat: 'workouts', icon: '🔥', targets: [1, 3, 5, 10, 25, 50, 75, 100, 150, 200, 300, 500],
+      names: ['First Step', 'Getting Going', 'High Five', 'Dedicated', 'Regular', 'Fitness Maniac', 'Unstoppable', 'Legend', 'Iron Habit', 'Double Century', 'Spartan', 'Immortal'],
+      desc: t => `Log ${t} workout${t > 1 ? 's' : ''}` },
+    { cat: 'Streaks', stat: 'streak', icon: '📅', targets: [2, 3, 5, 7, 10, 14, 21, 30, 45, 60, 100],
+      names: ['Back Again', 'Hat-trick', 'Five Alive', 'Week Warrior', 'Perfect Ten', 'Fortnight', 'Habit Formed', 'Month of Discipline', 'Six Weeks Strong', 'Two Months Solid', 'Centurion'],
+      desc: t => `${t}-day workout streak` },
+    { cat: 'Calories', stat: 'calories', icon: '☢️', targets: [500, 1000, 2500, 5000, 10000, 20000, 35000, 50000, 100000],
+      names: ['Warm-up', 'Calorie Burner', 'Furnace', 'Thermonuclear', 'Wildfire', 'Volcano', 'Supernova', 'Solar Flare', 'Big Bang'],
+      desc: t => `Burn ${fmtN(t)} kcal in total` },
+    { cat: 'Calories', stat: 'bestDayCal', icon: '⚡', targets: [300, 500, 800, 1000],
+      names: ['Solid Session', 'Sweat Storm', 'Beast Mode', 'Thousand Club'],
+      desc: t => `Burn ${t} kcal in one day` },
+    { cat: 'Quests', stat: 'quests', icon: '📜', targets: [1, 5, 10, 25, 50, 100, 200, 365],
+      names: ['Quest Taker', 'Errand Runner', 'Quest Hunter', 'Adventurer', 'Quest Master', 'Hero', 'Questlord', 'Year of Quests'],
+      desc: t => `Complete ${t} quest${t > 1 ? 's' : ''}` },
+    { cat: 'Levels', stat: 'overall', icon: '🎖️', targets: [2, 3, 5, 7, 10, 12, 15, 20],
+      names: ['Novice', 'Apprentice', 'True Athlete', 'Veteran', 'RPG Champion', 'Warlord', 'Demigod', 'Titan'],
+      desc: t => `Reach overall level ${t}` },
+    { cat: 'Levels', stat: 'maxLevel', icon: '🌟', targets: [3, 5, 8, 10, 15, 20],
+      names: ['Specialist', 'Rising Star', 'Standout', 'Elite Warrior', 'Prodigy', 'Living Statue'],
+      desc: t => `Reach level ${t} on any muscle` },
+    { cat: 'Levels', stat: 'minLevel', icon: '⚖️', targets: [2, 3, 5, 7, 10],
+      names: ['No Weak Links', 'Balanced Fighter', 'Complete Warrior', 'Symmetry', 'Perfect Build'],
+      desc: t => `Every muscle at level ${t}+` },
+    ...BODY_PARTS.flatMap(({ id }) => [
+      { cat: 'Muscles', stat: 'lvl_' + id, icon: partIcon(id), targets: [3, 5, 10, 15],
+        names: TIER.map(t => `${partName(id)} ${t}`), desc: t => `${partName(id)} at level ${t}` },
+      { cat: 'Muscles', stat: 'xp_' + id, icon: partIcon(id), targets: [500, 2500, 10000],
+        names: ['Spark', 'Engine', 'Forge'].map(t => `${partName(id)} ${t}`), desc: t => `Earn ${fmtN(t)} ${partName(id)} XP in total` },
+    ]),
+    { cat: 'Exercises', stat: 'pushups', icon: '💪', targets: [100, 500, 1000, 5000], names: ['Push Starter', 'Push Pro', 'Push-up Lord', 'Push-up Emperor'], desc: t => `${fmtN(t)} push-ups (any variant)` },
+    { cat: 'Exercises', stat: 'squats', icon: '🦵', targets: [100, 500, 1000, 5000], names: ['Squat Starter', 'Squat Pro', 'Squat King', 'Squat Emperor'], desc: t => `${fmtN(t)} squats (any variant)` },
+    { cat: 'Exercises', stat: 'lunges', icon: '🚶', targets: [100, 500, 1000], names: ['Lunge Starter', 'Lunge Pro', 'Lunge Master'], desc: t => `${fmtN(t)} lunges (any variant)` },
+    { cat: 'Exercises', stat: 'burpees', icon: '🐸', targets: [50, 250, 1000], names: ['Burpee Brave', 'Burpee Beast', 'Burpee Machine'], desc: t => `${fmtN(t)} burpees (any variant)` },
+    { cat: 'Exercises', stat: 'curls', icon: '🏋️', targets: [250, 1000, 5000], names: ['Curl Starter', 'Curl Pro', 'Curl God'], desc: t => `${fmtN(t)} dumbbell curls` },
+    { cat: 'Exercises', stat: 'abReps', icon: '🎯', targets: [250, 1000, 5000], names: ['Core Starter', 'Six-pack Hunter', 'Steel Core'], desc: t => `${fmtN(t)} crunches & sit-ups` },
+    { cat: 'Exercises', stat: 'jacks', icon: '⭐', targets: [500, 2500, 10000], names: ['Jack Starter', 'Jack Pro', 'Jack of All Jumps'], desc: t => `${fmtN(t)} jumping jacks or star jumps` },
+    { cat: 'Exercises', stat: 'plankMin', icon: '🧱', targets: [10, 60, 300], names: ['Planker', 'Plank Pro', 'Living Plank'], desc: t => `${t} minutes of planks` },
+    { cat: 'Exercises', stat: 'runMin', icon: '🏃', targets: [60, 300, 1000], names: ['Jogger', 'Runner', 'Marathoner'], desc: t => `${fmtN(t)} minutes of running` },
+    { cat: 'Volume', stat: 'cardioMin', icon: '❤️', targets: [60, 300, 1000, 3000], names: ['Heart Starter', 'Cardio Fan', 'Cardio Junkie', 'Endless Engine'], desc: t => `${fmtN(t)} minutes of cardio` },
+    { cat: 'Volume', stat: 'weightReps', icon: '🔩', targets: [500, 2500, 10000], names: ['Iron Curious', 'Iron Regular', 'Iron Addict'], desc: t => `${fmtN(t)} dumbbell reps` },
+    { cat: 'Volume', stat: 'bwReps', icon: '🤸', targets: [1000, 5000, 20000], names: ['Bodyweight Fan', 'Calisthenics Pro', 'Gravity Master'], desc: t => `${fmtN(t)} bodyweight reps` },
+    { cat: 'Volume', stat: 'totalReps', icon: '🔢', targets: [1000, 10000, 50000, 100000], names: ['Rep Counter', 'Rep Collector', 'Rep Hoarder', 'Rep Millionaire'], desc: t => `${fmtN(t)} reps in total` },
+    { cat: 'Variety', stat: 'distinctEx', icon: '🧭', targets: [5, 10, 25, 50, 75, 100], names: ['Curious', 'Explorer', 'Well Rounded', 'Collector', 'Encyclopedia', 'Master of All'], desc: t => `Try ${t} different exercises` },
+    { cat: 'Variety', stat: 'bestDayEx', icon: '🎪', targets: [5, 10, 15], names: ['Circuit', 'Marathon Session', 'Full Menu'], desc: t => `${t} different exercises in one day` },
+    { cat: 'Variety', stat: 'bestDayMuscles', icon: '🧍', targets: [5, 10], names: ['Half Body', 'Full Body Day'], desc: t => `Hit ${t} muscles in one day` },
+    { cat: 'Consistency', stat: 'activeDays', icon: '🗓️', targets: [7, 30, 60, 100, 200, 365], names: ['First Week', 'First Month', 'Committed', 'Hundred Days', 'Lifestyle', 'Year of Iron'], desc: t => `${t} active days in total` },
+    { cat: 'Consistency', stat: 'health', icon: '💚', targets: [100], names: ['Peak Performance'], desc: () => 'Reach 100 HP' },
+    { cat: 'Consistency', stat: 'form', icon: '📈', targets: [100], names: ['Top Form'], desc: t => `Reach ${t}% form` },
+    { cat: 'Planning', stat: 'programs', icon: '🗂️', targets: [1, 3, 5, 10], names: ['Planner', 'Organiser', 'Architect', 'Strategist'], desc: t => `Have ${t} program${t > 1 ? 's' : ''}` },
+    { cat: 'Planning', stat: 'customEx', icon: '🛠️', targets: [1], names: ['Inventor'], desc: t => `Create ${t} custom exercise${t > 1 ? 's' : ''}` },
+  ];
+  const ACHIEVEMENTS = ACH_SERIES.flatMap(s => s.targets.map((target, i) => ({
+    id: LEGACY_ACH[`${s.stat}:${target}`] || `a_${s.stat}_${target}`,
+    name: s.names[i], desc: s.desc(target), icon: s.icon, cat: s.cat, stat: s.stat, target,
+    check: st => (st[s.stat] || 0) >= target,
+  })));
 
   return {
     BODY_PARTS,
@@ -226,6 +289,7 @@ const DATA = (() => {
     FORM_TARGET_WORKOUTS,
     XP_MULTIPLIER,
     QUEST_TEMPLATES,
+    WEEKLY_QUEST_TEMPLATES,
     ACHIEVEMENTS,
   };
 })();

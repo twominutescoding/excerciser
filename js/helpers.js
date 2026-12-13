@@ -61,39 +61,13 @@ const P = (() => {
     return n;
   }
 
-  // ── Achievements with progress (new) ──
-  function achStats(s) {
-    const levels = DATA.BODY_PART_IDS.map(id => Engine.levelFromXp(s.bodyParts[id]?.xp || 0));
-    const totals = {};
-    s.workoutLog.forEach(w => w.exercises.forEach(e => { totals[e.id] = (totals[e.id] || 0) + e.amount; }));
-    return {
-      totalWorkouts: s.workoutLog.length,
-      maxBodyPartLevel: Math.max(...levels, 0),
-      minBodyPartLevel: Math.min(...levels),
-      streak: streak(s),
-      totalCalories: s.workoutLog.reduce((a, w) => a + (w.totalCalories || 0), 0),
-      health: s.health,
-      form: Engine.computeForm(s),
-      questsCompleted: s.questsCompleted || 0,
-      pushups: ['pushups', 'diamond_pushups', 'wide_pushups', 'pike_pushups'].reduce((a, k) => a + (totals[k] || 0), 0),
-      overallLevel: Engine.overallLevel(s),
-    };
-  }
-  const ACH_GOAL = {
-    a_first_workout: ['totalWorkouts', 1], a_10_workouts: ['totalWorkouts', 10], a_50_workouts: ['totalWorkouts', 50], a_100_workouts: ['totalWorkouts', 100],
-    a_level5_any: ['maxBodyPartLevel', 5], a_level10_any: ['maxBodyPartLevel', 10], a_all_level3: ['minBodyPartLevel', 3], a_all_level5: ['minBodyPartLevel', 5],
-    a_streak_3: ['streak', 3], a_streak_7: ['streak', 7], a_streak_30: ['streak', 30],
-    a_1000cal: ['totalCalories', 1000], a_5000cal: ['totalCalories', 5000], a_health_100: ['health', 100], a_form_100: ['form', 100],
-    a_quest_10: ['questsCompleted', 10], a_quest_50: ['questsCompleted', 50], a_1000_pushups: ['pushups', 1000],
-    a_overall_5: ['overallLevel', 5], a_overall_10: ['overallLevel', 10],
-  };
+  // ── Achievements with progress, grouped by category ──
   function achievements(s) {
-    const st = achStats(s);
+    const st = Engine.achievementStats(s);
     return DATA.ACHIEVEMENTS.map(a => {
-      const [k, target] = ACH_GOAL[a.id] || [null, 1];
       const unlocked = s.achievements.includes(a.id);
-      const cur = k ? Math.min(target, Math.round(st[k])) : 0;
-      return { ...a, unlocked, cur: unlocked ? target : cur, target, pct: unlocked ? 100 : Math.round((cur / target) * 100) };
+      const cur = Math.min(a.target, Math.floor(st[a.stat] || 0));
+      return { ...a, unlocked, cur: unlocked ? a.target : cur, pct: unlocked ? 100 : Math.round((cur / a.target) * 100) };
     });
   }
 
@@ -194,6 +168,7 @@ const P = (() => {
       const bonus = Math.round(q.xpReward / DATA.BODY_PART_IDS.length);
       DATA.BODY_PART_IDS.forEach(id => { s.bodyParts[id].xp += bonus; });
     });
+    completed.push(...Engine.updateWeeklyQuests(s).completed);
     const unlocked = Engine.checkAchievements(s);
     Store.save(s);
 
@@ -263,17 +238,137 @@ const P = (() => {
     const hits = new Set();
     p.items.forEach(it => {
       const e = ex(s, it.exerciseId);
-      if (e) Object.entries(e.muscles).forEach(([k, v]) => { if (v >= 0.25 && fading.has(k)) hits.add(k); });
+      if (e) Object.entries(e.muscles).forEach(([k, v]) => { if (v >= 0.25) hits.add(k); });
     });
-    return { xp: pv.total, cal: pv.cal, sets: p.items.reduce((a, it) => a + it.sets.length, 0), fading: [...hits].map(part) };
+    const trains = DATA.BODY_PART_IDS.filter(k => hits.has(k)).map(k => ({ ...part(k), fading: fading.has(k) }));
+    return { xp: pv.total, cal: pv.cal, sets: p.items.reduce((a, it) => a + it.sets.length, 0), trains, fading: trains.filter(t => t.fading) };
   }
 
-  function runStats(s, run) {
-    const entries = run.items.map(it => ({ exerciseId: it.exerciseId, amount: sumSets(it.sets) }));
-    const pv = preview(s, entries);
-    const all = run.items.reduce((a, it) => a + it.sets.length, 0);
-    const done = run.items.reduce((a, it) => a + it.sets.filter(x => x.done).length, 0);
-    return { ...pv, all, done, entries: entries.filter(e => e.amount > 0) };
+  // ── Today's workout: one per day, every ticked set is logged at once ──
+  // activeRun: { id, date, programIds, items: [{ exerciseId, sets: [{ v, done, amt, xp, cal }] }] }
+  // Ticked sets merge into one workoutLog entry tagged live = run.id (one exercise row per exercise).
+  function ensureToday(s) {
+    const t = Store.today(), r = s.activeRun;
+    if (r && r.date === t) return r;
+    if (r && !r.date) {
+      // Older run format: ticks there were never logged, so they start unticked
+      r.id = 'w_' + Date.now(); r.date = t;
+      r.programIds = r.programId ? [r.programId] : [];
+      delete r.programId;
+      r.items.forEach(it => it.sets.forEach(st => { st.done = false; }));
+      return r;
+    }
+    return (s.activeRun = { id: 'w_' + Date.now(), date: t, programIds: [], items: [] });
+  }
+
+  // Appends sets to the exercise's row (or a new row); returns refs [[i, k], …] of the new sets
+  function addToToday(s, exerciseId, sets) {
+    const run = ensureToday(s);
+    let i = run.items.findIndex(it => it.exerciseId === exerciseId);
+    if (i < 0) { run.items.push({ exerciseId, sets: [] }); i = run.items.length - 1; }
+    const it = run.items[i], k0 = it.sets.length;
+    sets.forEach(v => it.sets.push({ v, done: false }));
+    return sets.map((_, n) => [i, k0 + n]);
+  }
+
+  function addProgramToToday(s, p) {
+    const run = ensureToday(s);
+    p.items.forEach(it => { if (ex(s, it.exerciseId)) addToToday(s, it.exerciseId, it.sets); });
+    if (!run.programIds.includes(p.id)) run.programIds.push(p.id);
+  }
+
+  function logSets(s, refs) {
+    const run = ensureToday(s);
+    const before = Object.fromEntries(DATA.BODY_PART_IDS.map(id => [id, Engine.levelFromXp(s.bodyParts[id].xp)]));
+    const overallBefore = Engine.overallLevel(s);
+    const prevRecords = records(s);
+    const gained = [];
+    refs.forEach(([i, k]) => {
+      const it = run.items[i], st = it && it.sets[k];
+      if (!st || st.done || !(st.v > 0)) return;
+      const w = Engine.processWorkout(s, [{ exerciseId: it.exerciseId, amount: st.v }]);
+      s.workoutLog.pop();                       // merged into the live entry below
+      const x = w.exercises[0];
+      if (!x) return;
+      Object.assign(st, { done: true, amt: x.amount, xp: { ...x.xpGained }, cal: x.calories });
+      let live = s.workoutLog.find(l => l.live === run.id);
+      if (!live) { live = { date: w.date, live: run.id, exercises: [], totalCalories: 0 }; s.workoutLog.push(live); }
+      const m = live.exercises.find(e => e.id === x.id);
+      if (m) {
+        m.amount = Math.round((m.amount + x.amount) * 100) / 100;
+        m.calories += x.calories;
+        Object.entries(x.xpGained).forEach(([bp, v]) => { m.xpGained[bp] = (m.xpGained[bp] || 0) + v; });
+      } else live.exercises.push({ ...x, xpGained: { ...x.xpGained } });
+      live.totalCalories = Math.round(live.exercises.reduce((a, e) => a + (e.calories || 0), 0));
+      gained.push(x);
+    });
+    if (!gained.length) return { ok: false, msg: 'Enter an amount first' };
+
+    const completed = Engine.updateQuestProgress(s, { exercises: gained });
+    completed.forEach(q => {
+      const bonus = Math.round(q.xpReward / DATA.BODY_PART_IDS.length);
+      DATA.BODY_PART_IDS.forEach(id => { s.bodyParts[id].xp += bonus; });
+    });
+    completed.push(...Engine.updateWeeklyQuests(s).completed);
+    run.programIds.forEach(pid => { const p = (s.programs || []).find(x => x.id === pid); if (p) p.lastDone = run.date; });
+    const unlocked = Engine.checkAchievements(s);
+    Store.save(s);
+
+    const live = s.workoutLog.find(l => l.live === run.id);
+    const ids = [...new Set(gained.map(x => x.id))];
+    const newRecords = ids.map(id => live.exercises.find(e => e.id === id))
+      .filter(e => e && prevRecords[e.id] && prevRecords[e.id].date !== run.date && e.amount > prevRecords[e.id].amount);
+    return {
+      ok: true,
+      result: { totalCalories: gained.reduce((a, x) => a + x.calories, 0), exercises: gained },
+      totalXp: gained.reduce((a, x) => a + Object.values(x.xpGained).reduce((p, q) => p + q, 0), 0),
+      quests: completed, achievements: unlocked, newRecords,
+      levelUps: DATA.BODY_PART_IDS.map(id => ({ part: part(id), from: before[id], to: Engine.levelFromXp(s.bodyParts[id].xp) })).filter(l => l.to > l.from),
+      overallUp: Engine.overallLevel(s) > overallBefore ? Engine.overallLevel(s) : 0,
+    };
+  }
+
+  // Untick: take exactly that set's XP / kcal / amount back out of the live entry
+  function unlogSets(s, refs) {
+    const run = ensureToday(s);
+    const out = { revertedQuests: [], removedAchievements: [] };
+    refs.forEach(([i, k]) => {
+      const it = run.items[i], st = it && it.sets[k];
+      if (!st || !st.done) return;
+      const wi = s.workoutLog.findIndex(l => l.live === run.id);
+      const ei = wi < 0 ? -1 : s.workoutLog[wi].exercises.findIndex(e => e.id === it.exerciseId);
+      if (ei >= 0 && st.xp) {
+        const r = Engine.rollbackExercise(s, wi, ei, { amount: st.amt ?? st.v, calories: st.cal || 0, xpGained: st.xp });
+        if (r) { out.revertedQuests.push(...r.revertedQuests); out.removedAchievements.push(...r.removedAchievements); }
+      }
+      st.done = false; delete st.amt; delete st.xp; delete st.cal;
+    });
+    out.revertedQuests.push(...Engine.updateWeeklyQuests(s).reverted);
+    Store.save(s);
+    return out;
+  }
+
+  // After a journal rollback of a live entry: its sets are no longer logged
+  function forgetLogged(s, exerciseId) {
+    const run = s.activeRun;
+    if (!run) return;
+    run.items.filter(it => it.exerciseId === exerciseId).forEach(it => it.sets.forEach(st => {
+      if (st.done) { st.done = false; delete st.amt; delete st.xp; delete st.cal; }
+    }));
+  }
+
+  function todayStats(s) {
+    const run = s.activeRun && s.activeRun.date === Store.today() ? s.activeRun : { items: [] };
+    let all = 0, done = 0, xp = 0, cal = 0;
+    const muscles = {};
+    run.items.forEach(it => it.sets.forEach(st => {
+      all++;
+      if (!st.done) return;
+      done++; cal += st.cal || 0;
+      Object.entries(st.xp || {}).forEach(([k, v]) => { muscles[k] = (muscles[k] || 0) + v; xp += v; });
+    }));
+    const left = preview(s, run.items.map(it => ({ exerciseId: it.exerciseId, amount: it.sets.reduce((a, st) => a + (st.done ? 0 : st.v), 0) }))).total;
+    return { all, done, xp, cal: Math.round(cal), muscles, left };
   }
 
   // Two ready-made programs so a new user has something to start from
@@ -325,6 +420,7 @@ const P = (() => {
     t.className = `toast ${kind ? 'toast--' + kind : ''}`;
     t.textContent = msg;
     box.appendChild(t);
+    while (box.children.length > 4) box.firstChild.remove();   // keep bursts (level-ups, quests…) readable
     setTimeout(() => t.classList.add('toast--out'), 2800);
     setTimeout(() => t.remove(), 3200);
   }
@@ -363,9 +459,11 @@ const P = (() => {
     esc, addDays, exercises, ex, part, media, musclesSorted,
     parts, header, todayCalories, streak, achievements, quests, period, heatmap, records, suggestions, preview,
     logWorkout, lifestyle, addCustom, lastEntries, saveRoutine, deleteRoutine,
-    rollback: (s, wi, ei) => Engine.rollbackExercise(s, wi, ei),
+    rollback: (s, wi, ei) => { const r = Engine.rollbackExercise(s, wi, ei); if (r) r.revertedQuests.push(...Engine.updateWeeklyQuests(s).reverted); return r; },
+    weekly: s => Engine.weeklyQuests(s),
     deleteCustom: (s, id) => Store.deleteCustomExercise(s, id),
-    defaultSets, splitAmount, sumSets, programStats, runStats, migratePrograms,
+    defaultSets, splitAmount, sumSets, programStats, migratePrograms,
+    ensureToday, addToToday, addProgramToToday, logSets, unlogSets, forgetLogged, todayStats,
     radarSVG, toast, confirmDialog, timer, mmss, fmtDate, unitLabel, starterPrograms,
   };
 })();
