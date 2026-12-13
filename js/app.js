@@ -268,17 +268,13 @@ const App = (() => {
       run.items = run.items.map(it => ({ ...it, sets: it.sets.filter(st => st.done) })).filter(it => it.sets.length);
       _saveRerender();
     },
-    // Body map → today: add the best exercises for a muscle that aren't in today yet
+    // Body map → today: picker pre-filtered to exercises for that muscle
     'train-part'(b) {
-      const id = b.dataset.part, have = new Set(ctx.S.activeRun.items.map(it => it.exerciseId));
-      const pick = P.exercises(ctx.S).filter(x => (x.muscles[id] || 0) >= 0.25 && !have.has(x.id))
-        .sort((a, c) => c.muscles[id] - a.muscles[id]).slice(0, 3);
-      if (!pick.length) return P.toast('Already in today', 'info');
-      pick.forEach(x => P.addToToday(ctx.S, x.id, P.defaultSets(x)));
-      Store.save(ctx.S);
-      _go('today');
-      P.toast(`${P.part(id).name}: added ${pick.map(x => x.name).join(', ')}`);
+      ctx.prog = { mode: 'list', id: null };
+      ctx.pick = { target: 'run', sel: new Set(), query: '', type: 'all', part: b.dataset.part };
+      V.openPicker(ctx);
     },
+    'pick-part-clear'() { ctx.pick.part = null; V.openPicker(ctx); },
     'goto-part'(b) { ctx.focusPart = b.dataset.part; _go('body'); },
     // From the exercise sheet
     'today-add'(b) { _sheetToToday(b.dataset.id, false); },
@@ -331,6 +327,7 @@ const App = (() => {
       });
       _closeSheet();
       P.toast(`Added ${ctx.pick.sel.size} exercise${ctx.pick.sel.size === 1 ? '' : 's'}`);
+      if (ctx.pick.part) { Store.save(ctx.S); return _go('today'); }     // came from the body map
       _saveRerender();
     },
 

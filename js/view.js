@@ -127,7 +127,7 @@
       ${q ? `<div class="spread" style="background:var(--plum-soft);border-radius:12px;padding:8px 12px"><span><b>${e(q.name)}</b> <span class="muted">quest</span></span><span class="mono">${q.progress}/${q.targetXp}</span></div>` : ''}
       <div class="spread"><span class="eyebrow">Best for ${p.name.toLowerCase()}</span><span class="eyebrow">✓ = in today</span></div>
       <div class="mini-ex">${ex.map(x => `<button class="tile ${inToday.has(x.id) ? 'in' : ''}" data-action="info" data-id="${x.id}">${pic(x)}<span>${e(x.name)}<br><span class="muted mono" style="font-size:11px;padding:0">${Math.round(x.muscles[p.id] * 100)}%</span></span></button>`).join('')}</div>
-      <button class="btn btn--plum" data-action="train-part" data-part="${p.id}">Train ${p.name.toLowerCase()} today · add 3 exercises</button>
+      <button class="btn btn--plum" data-action="train-part" data-part="${p.id}">Choose ${p.name.toLowerCase()} exercises for today</button>
     </div>`;
   }
 
@@ -251,14 +251,18 @@
     if (ctx.pick.type !== 'all') list = list.filter(x => x.type === ctx.pick.type);
     const q = ctx.pick.query.toLowerCase();
     if (q) list = list.filter(x => x.name.toLowerCase().includes(q) || Object.keys(x.muscles).some(k => P.part(k).name.toLowerCase().includes(q)));
+    const part = ctx.pick.part;      // set when opened from a muscle: only exercises that work it, best first
+    if (part) list = list.filter(x => x.muscles[part] > 0).sort((a, b) => b.muscles[part] - a.muscles[part]);
     return list;
   }
   function renderPickList(ctx) {
     const box = $('pick-list');
     if (!box) return;
+    const part = ctx.pick.part, inToday = new Set(ctx.pick.target === 'run' ? ctx.S.activeRun.items.map(it => it.exerciseId) : []);
     box.innerHTML = pickFiltered(ctx).map(x => {
       const on = ctx.pick.sel.has(x.id);
-      return `<div class="lrow ${on ? 'on' : ''}">${pic(x)}<div style="min-width:0"><b>${e(x.name)}</b><small>${P.musclesSorted(x).slice(0, 3).map(([k]) => P.part(k).name).join(' · ')}</small></div>
+      const info = part ? `${Math.round(x.muscles[part] * 100)}% ${P.part(part).name.toLowerCase()}` : P.musclesSorted(x).slice(0, 3).map(([k]) => P.part(k).name).join(' · ');
+      return `<div class="lrow ${on ? 'on' : ''}">${pic(x)}<div style="min-width:0"><b>${e(x.name)}</b><small>${info}${inToday.has(x.id) ? ' · <span style="color:var(--good)">in today</span>' : ''}</small></div>
         <button class="round" data-action="pick-toggle" data-id="${x.id}" aria-pressed="${on}" aria-label="Select ${e(x.name)}">${on ? '✓' : '+'}</button></div>`;
     }).join('') || '<span class="muted">Nothing matches.</span>';
     const n = ctx.pick.sel.size;
@@ -433,6 +437,7 @@
       const target = ctx.pick.target === 'run' ? "today's workout" : (ctx.S.programs.find(p => p.id === ctx.prog.id)?.name || 'program');
       $('sheet-body').innerHTML = `<div class="grab"></div>
         <div class="spread"><h2>Add to ${e(target)}</h2><button class="x" data-close aria-label="Close">×</button></div>
+        ${ctx.pick.part ? `<div class="chips"><button class="chip" data-action="pick-part-clear" aria-label="Show all muscles">${P.part(ctx.pick.part).name} ×</button></div>` : ''}
         <input id="pick-search" class="field" type="search" placeholder="Search by name or muscle" value="${e(ctx.pick.query)}">
         <div class="seg">${[['all', 'All'], ['bodyweight', 'No equipment'], ['weights', 'Dumbbells'], ['cardio', 'Cardio']].map(([k, l]) => `<button data-action="pick-type" data-type="${k}" ${pressed(ctx.pick.type === k)}>${l}</button>`).join('')}</div>
         <div class="list" id="pick-list"></div>
