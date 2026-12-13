@@ -137,9 +137,11 @@ const Engine = (() => {
     if (state.quests.date === workoutDate && state.quests.items) {
       state.quests.items.forEach(quest => {
         const template = DATA.QUEST_TEMPLATES.find(t => t.id === quest.templateId);
-        if (!template || template.exerciseId !== ex.id) return;
-        quest.progress = Math.max(0, quest.progress - ex.amount);
-        if (quest.completed && quest.progress < template.targetAmount) {
+        if (!template || !ex.xpGained) return;
+        const xpForPart = ex.xpGained[template.bodyPartId] || 0;
+        if (xpForPart === 0) return;
+        quest.progress = Math.max(0, quest.progress - xpForPart);
+        if (quest.completed && quest.progress < template.targetXp) {
           quest.completed = false;
           state.questsCompleted = Math.max(0, (state.questsCompleted || 0) - 1);
           result.revertedQuests.push(template);
@@ -321,12 +323,12 @@ const Engine = (() => {
       if (!template) return;
 
       workoutResult.exercises.forEach(ex => {
-        if (ex.id === template.exerciseId) {
-          quest.progress += ex.amount;
+        if (ex.xpGained && ex.xpGained[template.bodyPartId]) {
+          quest.progress += ex.xpGained[template.bodyPartId];
         }
       });
 
-      if (quest.progress >= template.targetAmount && !quest.completed) {
+      if (quest.progress >= template.targetXp && !quest.completed) {
         quest.completed = true;
         state.questsCompleted = (state.questsCompleted || 0) + 1;
         completed.push(template);
@@ -423,9 +425,10 @@ const Engine = (() => {
     return x - Math.floor(x);
   }
 
+  // Pure date arithmetic in UTC so daylight-saving changes can't shift the result by a day
   function _addDays(dateStr, days) {
-    const d = new Date(dateStr);
-    d.setDate(d.getDate() + days);
+    const d = new Date(dateStr + 'T00:00:00Z');
+    d.setUTCDate(d.getUTCDate() + days);
     return d.toISOString().slice(0, 10);
   }
 

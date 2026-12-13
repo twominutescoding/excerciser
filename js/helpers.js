@@ -1,0 +1,371 @@
+// ── helpers.js ── View-model helpers: derived numbers for rendering, workout/program actions ──
+// Wraps Engine + Store so the UI never touches state rules directly.
+
+const P = (() => {
+  const DAY = 86400000;
+  const addDays = (iso, n) => { const d = new Date(iso + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+  const daysBetween = (a, b) => Math.floor((new Date(b) - new Date(a)) / DAY);
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  // ── Lookups ──
+  const exercises = s => [...DATA.EXERCISES, ...(s.customExercises || [])];
+  const ex = (s, id) => exercises(s).find(e => e.id === id);
+  const part = id => DATA.BODY_PARTS.find(p => p.id === id);
+  const media = id => (typeof MEDIA !== 'undefined' && MEDIA[id]) || null;
+  const musclesSorted = e => Object.entries(e.muscles).sort((a, b) => b[1] - a[1]);
+
+  // ── Body parts with decay info (same rules as Charts.renderXpBar) ──
+  function parts(s) {
+    const today = Store.today();
+    return DATA.BODY_PARTS.map(bp => {
+      const st = s.bodyParts[bp.id] || { xp: 0, lastWorkout: null };
+      const pr = Engine.xpProgress(st.xp);
+      const daysSince = st.lastWorkout ? daysBetween(st.lastWorkout, today) : null;
+      const willDecay = st.xp > 0 && (daysSince === null || daysSince >= DATA.DECAY_GRACE_DAYS);
+      const minXp = Math.ceil(st.xp * DATA.DECAY_RATE);
+      const decayPct = willDecay ? Math.max(0, Math.min(pr.percent, pr.xpNeeded ? (minXp / pr.xpNeeded) * 100 : 0)) : 0;
+      return {
+        ...bp, xp: st.xp, level: pr.level, pct: pr.percent,
+        into: Math.round(pr.xpIntoLevel), needed: pr.xpNeeded,
+        lastWorkout: st.lastWorkout, daysSince, willDecay, minXp,
+        decayPct, decayLeft: Math.max(0, pr.percent - decayPct),
+        value: pr.level + pr.percent / 100,
+      };
+    });
+  }
+
+  // ── Header numbers ──
+  function header(s) {
+    return {
+      name: s.profile.name,
+      level: Engine.overallLevel(s),
+      hp: Math.round(s.health),
+      form: Engine.computeForm(s),
+      streak: streak(s),
+      todayCal: todayCalories(s),
+    };
+  }
+
+  function todayCalories(s) {
+    const t = Store.today();
+    return Math.round(s.workoutLog.filter(w => w.date === t).reduce((a, w) => a + (w.totalCalories || 0), 0));
+  }
+
+  function streak(s) {
+    const dates = [...new Set(s.workoutLog.map(w => w.date))].sort().reverse();
+    if (!dates.length) return 0;
+    const t = Store.today();
+    if (dates[0] !== t && dates[0] !== addDays(t, -1)) return 0;
+    let n = 1;
+    for (let i = 1; i < dates.length && dates[i] === addDays(dates[i - 1], -1); i++) n++;
+    return n;
+  }
+
+  // ── Achievements with progress (new) ──
+  function achStats(s) {
+    const levels = DATA.BODY_PART_IDS.map(id => Engine.levelFromXp(s.bodyParts[id]?.xp || 0));
+    const totals = {};
+    s.workoutLog.forEach(w => w.exercises.forEach(e => { totals[e.id] = (totals[e.id] || 0) + e.amount; }));
+    return {
+      totalWorkouts: s.workoutLog.length,
+      maxBodyPartLevel: Math.max(...levels, 0),
+      minBodyPartLevel: Math.min(...levels),
+      streak: streak(s),
+      totalCalories: s.workoutLog.reduce((a, w) => a + (w.totalCalories || 0), 0),
+      health: s.health,
+      form: Engine.computeForm(s),
+      questsCompleted: s.questsCompleted || 0,
+      pushups: ['pushups', 'diamond_pushups', 'wide_pushups', 'pike_pushups'].reduce((a, k) => a + (totals[k] || 0), 0),
+      overallLevel: Engine.overallLevel(s),
+    };
+  }
+  const ACH_GOAL = {
+    a_first_workout: ['totalWorkouts', 1], a_10_workouts: ['totalWorkouts', 10], a_50_workouts: ['totalWorkouts', 50], a_100_workouts: ['totalWorkouts', 100],
+    a_level5_any: ['maxBodyPartLevel', 5], a_level10_any: ['maxBodyPartLevel', 10], a_all_level3: ['minBodyPartLevel', 3], a_all_level5: ['minBodyPartLevel', 5],
+    a_streak_3: ['streak', 3], a_streak_7: ['streak', 7], a_streak_30: ['streak', 30],
+    a_1000cal: ['totalCalories', 1000], a_5000cal: ['totalCalories', 5000], a_health_100: ['health', 100], a_form_100: ['form', 100],
+    a_quest_10: ['questsCompleted', 10], a_quest_50: ['questsCompleted', 50], a_1000_pushups: ['pushups', 1000],
+    a_overall_5: ['overallLevel', 5], a_overall_10: ['overallLevel', 10],
+  };
+  function achievements(s) {
+    const st = achStats(s);
+    return DATA.ACHIEVEMENTS.map(a => {
+      const [k, target] = ACH_GOAL[a.id] || [null, 1];
+      const unlocked = s.achievements.includes(a.id);
+      const cur = k ? Math.min(target, Math.round(st[k])) : 0;
+      return { ...a, unlocked, cur: unlocked ? target : cur, target, pct: unlocked ? 100 : Math.round((cur / target) * 100) };
+    });
+  }
+
+  function quests(s) {
+    return (s.quests.items || []).map(q => {
+      const t = DATA.QUEST_TEMPLATES.find(x => x.id === q.templateId);
+      if (!t) return null;
+      const progress = Math.min(Math.round(q.progress), t.targetXp);
+      return { ...t, progress, completed: q.completed, pct: Math.min(100, (progress / t.targetXp) * 100), part: part(t.bodyPartId) };
+    }).filter(Boolean);
+  }
+
+  // ── Stats per period (same windows as app.js) ──
+  function period(s, p) {
+    const days = { day: 0, week: 6, month: 29, year: 364 }[p] ?? 6;
+    const cutoff = addDays(Store.today(), -days);
+    const logs = s.workoutLog.filter(w => w.date >= cutoff);
+    const calories = Math.round(logs.reduce((a, w) => a + (w.totalCalories || 0), 0));
+    const bpXp = Object.fromEntries(DATA.BODY_PART_IDS.map(id => [id, 0]));
+    const exMap = {};
+    logs.forEach(w => w.exercises.forEach(e => {
+      Object.entries(e.xpGained || {}).forEach(([k, v]) => { if (k in bpXp) bpXp[k] += v; });
+      const m = exMap[e.id] || (exMap[e.id] = { id: e.id, name: e.name, unit: e.unit, amount: 0, cal: 0 });
+      m.amount += e.amount; m.cal += e.calories || 0;
+    }));
+    const history = s.workoutLog.map((w, i) => ({ w, i })).filter(({ w }) => w.date >= cutoff).reverse().slice(0, 20);
+    return {
+      workouts: logs.length, calories, avg: logs.length ? Math.round(calories / logs.length) : 0,
+      quests: s.questsCompleted || 0,
+      bodyParts: DATA.BODY_PARTS.map(bp => ({ ...bp, xp: bpXp[bp.id] })),
+      maxBpXp: Math.max(1, ...Object.values(bpXp)),
+      exercises: Object.values(exMap).sort((a, b) => b.cal - a.cal),
+      history,
+    };
+  }
+
+  // ── Calendar heatmap (new) ──
+  function heatmap(s, weeks = 16) {
+    const t = Store.today();
+    const byDate = {};
+    s.workoutLog.forEach(w => { byDate[w.date] = (byDate[w.date] || 0) + (w.totalCalories || 0); });
+    const dow = (new Date(t + 'T00:00:00Z').getUTCDay() + 6) % 7; // Monday = 0
+    const start = addDays(t, -(weeks * 7 - 1) + (6 - dow));
+    const out = [];
+    for (let i = 0; i < weeks * 7; i++) {
+      const d = addDays(start, i);
+      const cal = Math.round(byDate[d] || 0);
+      out.push({ date: d, cal, future: d > t, tier: cal === 0 ? 0 : cal < 150 ? 1 : cal < 300 ? 2 : cal < 450 ? 3 : 4 });
+    }
+    return out;
+  }
+
+  // ── Personal records (new) ──
+  function records(s) {
+    const r = {};
+    s.workoutLog.forEach(w => w.exercises.forEach(e => {
+      if (!r[e.id] || e.amount > r[e.id].amount) r[e.id] = { id: e.id, name: e.name, unit: e.unit, amount: e.amount, date: w.date };
+    }));
+    return r;
+  }
+
+  // ── "Train next" suggestions from decay risk (new) ──
+  function suggestions(s, n = 3) {
+    const ps = parts(s).filter(p => p.xp > 0).sort((a, b) => (b.willDecay - a.willDecay) || (b.minXp - a.minXp));
+    const pool = ps.length ? ps : parts(s).sort((a, b) => a.xp - b.xp);
+    return pool.slice(0, n).map(p => ({
+      part: p,
+      exercises: exercises(s).filter(e => (e.muscles[p.id] || 0) >= 0.25).sort((a, b) => b.muscles[p.id] - a.muscles[p.id]).slice(0, 3),
+    }));
+  }
+
+  // ── Live preview of XP/kcal for pending entries (new) ──
+  function preview(s, entries) {
+    const mult = s.health / DATA.HEALTH_MAX;
+    const xp = {};
+    let cal = 0;
+    entries.forEach(({ exerciseId, amount }) => {
+      const e = ex(s, exerciseId);
+      if (!e || !(amount > 0)) return;
+      const c = amount * e.calPerUnit;
+      cal += c;
+      Object.entries(e.muscles).forEach(([k, pct]) => { xp[k] = (xp[k] || 0) + Math.round(c * pct * DATA.XP_MULTIPLIER * mult); });
+    });
+    return { cal: Math.round(cal), xp, total: Object.values(xp).reduce((a, b) => a + b, 0) };
+  }
+
+  // ── Actions (mirror app.js handlers) ──
+  function logWorkout(s, entries) {
+    entries = entries.filter(e => e.amount > 0);
+    if (!entries.length) return { ok: false, msg: 'Enter an amount for at least one exercise!' };
+    const before = Object.fromEntries(DATA.BODY_PART_IDS.map(id => [id, Engine.levelFromXp(s.bodyParts[id].xp)]));
+    const overallBefore = Engine.overallLevel(s);
+    const prevRecords = records(s);
+
+    const result = Engine.processWorkout(s, entries);
+    const completed = Engine.updateQuestProgress(s, result);
+    completed.forEach(q => {
+      const bonus = Math.round(q.xpReward / DATA.BODY_PART_IDS.length);
+      DATA.BODY_PART_IDS.forEach(id => { s.bodyParts[id].xp += bonus; });
+    });
+    const unlocked = Engine.checkAchievements(s);
+    Store.save(s);
+
+    const levelUps = DATA.BODY_PART_IDS
+      .map(id => ({ part: part(id), from: before[id], to: Engine.levelFromXp(s.bodyParts[id].xp) }))
+      .filter(l => l.to > l.from);
+    const newRecords = result.exercises.filter(e => prevRecords[e.id] && e.amount > prevRecords[e.id].amount);
+    const totalXp = result.exercises.reduce((a, e) => a + Object.values(e.xpGained).reduce((x, y) => x + y, 0), 0);
+    return {
+      ok: true, result, totalXp, quests: completed, achievements: unlocked, levelUps, newRecords,
+      overallUp: Engine.overallLevel(s) > overallBefore ? Engine.overallLevel(s) : 0,
+    };
+  }
+
+  function lifestyle(s, type) {
+    if (Engine.hasLifestyleToday(s, type)) return { ok: false, msg: 'Already logged for today!' };
+    Store.addLifestyleEvent(s, type);
+    Engine.applyLifestylePenalty(s, type);
+    Engine.checkAchievements(s);
+    Store.save(s);
+    const hp = type === 'alcohol' ? DATA.HEALTH_ALCOHOL_PENALTY : DATA.HEALTH_SWEETS_PENALTY;
+    return { ok: true, msg: `${type === 'alcohol' ? 'Alcohol' : 'Sweets'}! -${hp} HP` };
+  }
+
+  function addCustom(s, { name, type, unit, calPerUnit, weights }) {
+    name = (name || '').trim();
+    if (!name) return { ok: false, msg: 'Enter exercise name' };
+    if (!weights.size) return { ok: false, msg: 'Select at least one muscle group' };
+    const total = [...weights.values()].reduce((a, b) => a + b, 0);
+    if (total <= 0) return { ok: false, msg: 'Set a weight > 0 for at least one muscle' };
+    const muscles = {};
+    weights.forEach((w, id) => { muscles[id] = Math.round((w / total) * 100) / 100; });
+    Store.addCustomExercise(s, { id: 'custom_' + Date.now(), name, type, unit, calPerUnit: parseFloat(calPerUnit) || 0.5, muscles, custom: true });
+    return { ok: true, msg: `Exercise "${name}" added!` };
+  }
+
+  function lastEntries(s) {
+    const w = s.workoutLog[s.workoutLog.length - 1];
+    return w ? w.exercises.map(e => ({ exerciseId: e.id, amount: e.amount })) : [];
+  }
+
+  function saveRoutine(s, name, entries) {
+    s.routines = s.routines || [];
+    s.routines.push({ id: 'r_' + Date.now(), name, entries: entries.map(e => ({ ...e })) });
+    Store.save(s);
+  }
+  function deleteRoutine(s, id) { s.routines = (s.routines || []).filter(r => r.id !== id); Store.save(s); }
+
+  // ── Programs (named templates with pre-planned sets) ──
+  // program: { id, name, items: [{ exerciseId, sets: [n, n, n] }], lastDone }
+  // activeRun: { programId, items: [{ exerciseId, sets: [{ v, done }] }] }
+  function defaultSets(e) {
+    if (e.unit === 'reps') return [10, 10, 10];
+    return [e.unit === 'km' ? 3 : e.type === 'cardio' ? 20 : 1];
+  }
+  function splitAmount(e, amount) {
+    if (e.unit !== 'reps') return [amount];
+    const n = [3, 4, 2, 5].find(k => amount % k === 0 && amount / k <= 40) || 1;
+    return Array(n).fill(amount / n);
+  }
+  const sumSets = sets => sets.reduce((a, b) => a + (typeof b === 'number' ? b : b.done ? b.v : 0), 0);
+
+  function programStats(s, p) {
+    const entries = p.items.map(it => ({ exerciseId: it.exerciseId, amount: sumSets(it.sets) }));
+    const pv = preview(s, entries);
+    const fading = new Set(parts(s).filter(x => x.willDecay).map(x => x.id));
+    const hits = new Set();
+    p.items.forEach(it => {
+      const e = ex(s, it.exerciseId);
+      if (e) Object.entries(e.muscles).forEach(([k, v]) => { if (v >= 0.25 && fading.has(k)) hits.add(k); });
+    });
+    return { xp: pv.total, cal: pv.cal, sets: p.items.reduce((a, it) => a + it.sets.length, 0), fading: [...hits].map(part) };
+  }
+
+  function runStats(s, run) {
+    const entries = run.items.map(it => ({ exerciseId: it.exerciseId, amount: sumSets(it.sets) }));
+    const pv = preview(s, entries);
+    const all = run.items.reduce((a, it) => a + it.sets.length, 0);
+    const done = run.items.reduce((a, it) => a + it.sets.filter(x => x.done).length, 0);
+    return { ...pv, all, done, entries: entries.filter(e => e.amount > 0) };
+  }
+
+  // Two ready-made programs so a new user has something to start from
+  function starterPrograms() {
+    const p = (id, name, items) => ({ id, name, lastDone: null, items: items.map(([exerciseId, ...sets]) => ({ exerciseId, sets })) });
+    return [
+      p('p_starter_db', 'Upper body · Dumbbells', [['pushups', 12, 12, 10], ['db_bench_press', 12, 10, 10], ['db_one_arm_row', 12, 12, 12], ['db_arnold_press', 10, 10, 8], ['db_bicep_curl', 12, 10, 10], ['db_overhead_tricep_ext', 12, 12, 10], ['plank', 1, 1]]),
+      p('p_starter_bw', 'Full body · No equipment', [['jumping_jacks', 50], ['squats', 20, 20, 15], ['wide_pushups', 12, 12, 10], ['reverse_pushups', 12, 12], ['walking_lunges', 20, 20], ['glute_bridge', 20, 20], ['bicycle_crunch', 30, 30], ['burpees', 10, 10]]),
+    ];
+  }
+
+  function migratePrograms(s) {
+    if (s.programs) return;
+    if (!(s.routines || []).length) { s.programs = starterPrograms(); return; }
+    s.programs = (s.routines || []).map(r => ({
+      id: r.id, name: r.name, lastDone: null,
+      items: r.entries.filter(e => ex(s, e.exerciseId)).map(e => ({ exerciseId: e.exerciseId, sets: splitAmount(ex(s, e.exerciseId), e.amount) })),
+    }));
+  }
+
+  // ── Radar chart as SVG string, styled by CSS classes ──
+  function radarSVG(s, { size = 320, pad = 46, maxLevel = 10, rings = [0.2, 0.5, 0.8, 1], shape = 'polygon' } = {}) {
+    const ps = parts(s);
+    const n = ps.length, c = size / 2, R = c - pad, a0 = -Math.PI / 2, step = (2 * Math.PI) / n;
+    const pt = (i, r) => [c + r * Math.cos(a0 + i * step), c + r * Math.sin(a0 + i * step)].map(v => v.toFixed(1)).join(',');
+    let g = '';
+    rings.forEach(f => {
+      g += shape === 'circle'
+        ? `<circle class="radar-grid" cx="${c}" cy="${c}" r="${(R * f).toFixed(1)}" fill="none"/>`
+        : `<polygon class="radar-grid" fill="none" points="${ps.map((_, i) => pt(i, R * f)).join(' ')}"/>`;
+    });
+    ps.forEach((p, i) => {
+      const [x, y] = pt(i, R).split(',');
+      g += `<line class="radar-axis" x1="${c}" y1="${c}" x2="${x}" y2="${y}"/>`;
+      const [lx, ly] = pt(i, R + 22).split(',');
+      g += `<text class="radar-label" x="${lx}" y="${ly}" text-anchor="middle" dominant-baseline="middle">${p.name}<tspan class="radar-lvl" x="${lx}" dy="1.15em">${p.level}</tspan></text>`;
+    });
+    const pts = ps.map((p, i) => pt(i, Math.max(R * 0.03, R * Math.min(1, p.value / maxLevel))));
+    g += `<polygon class="radar-area" points="${pts.join(' ')}"/>`;
+    pts.forEach(p => { const [x, y] = p.split(','); g += `<circle class="radar-dot" cx="${x}" cy="${y}" r="3"/>`; });
+    return `<svg class="radar" viewBox="0 0 ${size} ${size}" role="img" aria-label="Body part levels">${g}</svg>`;
+  }
+
+  // ── Toast ──
+  function toast(msg, kind = '') {
+    const box = document.getElementById('toasts');
+    if (!box) return;
+    const t = document.createElement('div');
+    t.className = `toast ${kind ? 'toast--' + kind : ''}`;
+    t.textContent = msg;
+    box.appendChild(t);
+    setTimeout(() => t.classList.add('toast--out'), 2800);
+    setTimeout(() => t.remove(), 3200);
+  }
+
+  // ── In-page confirm (window.confirm is unavailable in artifacts) ──
+  function confirmDialog(html, onYes) {
+    const dlg = document.getElementById('confirm');
+    dlg.querySelector('[data-confirm-body]').innerHTML = html;
+    dlg.hidden = false;
+    const done = yes => { dlg.hidden = true; dlg.onclick = null; if (yes) onYes(); };
+    dlg.onclick = e => {
+      const b = e.target.closest('[data-confirm]');
+      if (b) done(b.dataset.confirm === 'yes');
+      else if (e.target === dlg) done(false);
+    };
+  }
+
+  // ── Rest timer (new) ──
+  const timer = (() => {
+    let left = 0, total = 0, id = null, cb = () => {};
+    const tick = () => { left = Math.max(0, left - 1); cb(left, total); if (!left) { clearInterval(id); id = null; try { navigator.vibrate && navigator.vibrate(300); } catch (e) {} } };
+    return {
+      start(sec) { clearInterval(id); left = total = sec; cb(left, total); id = setInterval(tick, 1000); },
+      add(sec) { left += sec; total = Math.max(total, left); cb(left, total); if (!id) id = setInterval(tick, 1000); },
+      stop() { clearInterval(id); id = null; left = 0; cb(0, total); },
+      onChange(f) { cb = f; },
+      get running() { return !!id; },
+    };
+  })();
+  const mmss = sec => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
+
+  const fmtDate = iso => new Date(iso + 'T00:00:00Z').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
+  const unitLabel = u => ({ reps: 'reps', min: 'min', km: 'km' }[u] || u);
+
+  return {
+    esc, addDays, exercises, ex, part, media, musclesSorted,
+    parts, header, todayCalories, streak, achievements, quests, period, heatmap, records, suggestions, preview,
+    logWorkout, lifestyle, addCustom, lastEntries, saveRoutine, deleteRoutine,
+    rollback: (s, wi, ei) => Engine.rollbackExercise(s, wi, ei),
+    deleteCustom: (s, id) => Store.deleteCustomExercise(s, id),
+    defaultSets, splitAmount, sumSets, programStats, runStats, migratePrograms,
+    radarSVG, toast, confirmDialog, timer, mmss, fmtDate, unitLabel, starterPrograms,
+  };
+})();

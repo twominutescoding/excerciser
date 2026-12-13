@@ -125,7 +125,7 @@ const Auth = (() => {
       google.accounts.id.renderButton(
         document.getElementById(containerId),
         {
-          theme: 'filled_black',
+          theme: 'outline',
           size:  'large',
           shape: 'pill',
           text:  'signin_with',

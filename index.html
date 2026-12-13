@@ -2,231 +2,78 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>Excerciser - RPG Fitness Tracker</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#6a3d9e">
+  <title>Excerciser</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap">
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
+<div class="wrap">
 
-  <!-- ── Login overlay ── -->
-  <div id="login-screen" class="overlay">
-    <div class="overlay-card">
-      <h1>Excerciser</h1>
-      <p>RPG Fitness Tracker</p>
-      <div id="google-signin-btn" style="display:flex;justify-content:center;margin:16px 0"></div>
-      <p class="login-hint">Sign in to sync your data to the cloud</p>
+  <section id="screen-login" class="login" hidden>
+    <svg viewBox="0 0 150 120" style="width:120px" aria-hidden="true" id="login-figure"></svg>
+    <h1>Your body,<br>mapped.</h1>
+    <p class="lede">Every muscle levels up as you train and fades when you skip it. Excerciser shows you exactly where.</p>
+    <div style="display:grid;gap:10px">
+      <div id="google-signin-btn"></div>
+      <span class="muted" style="font-size:13px;text-align:center">Sign in to sync your training across devices.</span>
     </div>
-  </div>
-
-  <!-- ── Onboarding overlay (hero name, after login) ── -->
-  <div id="onboarding" class="overlay" style="display:none">
-    <div class="overlay-card">
-      <h1>Excerciser</h1>
-      <p>RPG Fitness Tracker</p>
-      <input type="text" id="player-name-input" placeholder="Enter hero name..." maxlength="20" autofocus>
-      <button data-action="start-game">Start the adventure</button>
-    </div>
-  </div>
-
-  <!-- ── Toast container ── -->
-  <div id="toast-container"></div>
-
-  <!-- ── Decay report modal ── -->
-  <div id="decay-modal" class="overlay" style="display:none">
-    <div class="overlay-card decay-card">
-      <h1>Decay!</h1>
-      <p>While you were gone, your muscles lost some form.</p>
-      <div id="decay-modal-body" class="decay-list"></div>
-      <button data-action="close-decay-modal">Got it, time to train</button>
-    </div>
-  </div>
-
-  <!-- ── Header ── -->
-  <header id="app-header" class="header">
-    <div class="header-top">
-      <span class="player-name" id="player-name"></span>
-      <div class="header-right">
-        <span class="overall-level" id="overall-level">Lv.0</span>
-        <button class="btn-logout" data-action="logout" title="Odjava">&#x2190;</button>
-      </div>
-    </div>
-    <div class="header-bars">
-      <div id="hp-bar" class="header-bar-wrap"></div>
-      <div id="form-bar" class="header-bar-wrap"></div>
-    </div>
-  </header>
-
-  <!-- ── Radar Chart ── -->
-  <section class="radar-section">
-    <div id="radar-chart"></div>
   </section>
 
-  <!-- ── Tab Content ── -->
-  <main id="main-content">
+  <section id="screen-loading" class="loading" hidden><span aria-label="Loading"></span></section>
 
-    <!-- Tab: Training -->
-    <section id="tab-trening" class="tab-panel active">
-      <h2>Training</h2>
+  <section id="screen-onboard" class="login" hidden>
+    <span class="eyebrow">Welcome</span>
+    <h1>What should we call you?</h1>
+    <input id="hero-name" class="field" maxlength="20" autocomplete="off" style="font-size:18px">
+    <button class="btn btn--plum" data-action="start">Show me my body</button>
+  </section>
 
-      <!-- Today's calories -->
-      <div id="today-calories" class="today-calories"></div>
+  <div id="screen-app" hidden>
+    <header class="top" id="top"></header>
+    <main id="view"></main>
+  </div>
+</div>
 
-      <!-- Selected exercises for workout -->
-      <div id="workout-entries" class="workout-entries"></div>
-      <button id="btn-log-workout" class="btn-primary" data-action="log-workout" style="display:none">
-        Log workout
-      </button>
+<nav class="tabbar" id="tabbar" hidden>
+  <button data-action="tab" data-tab="body">Body</button>
+  <button data-action="tab" data-tab="programs">Programs<span class="count" id="count" hidden></span></button>
+  <button data-action="tab" data-tab="library">Library</button>
+  <button data-action="tab" data-tab="goals">Goals</button>
+  <button data-action="tab" data-tab="journal">Journal</button>
+</nav>
 
-      <!-- Exercise selector -->
-      <div class="exercise-selector">
-        <div class="filter-row">
-          <button class="filter-btn filter-type-btn active" data-action="filter-type" data-type="all">All</button>
-          <button class="filter-btn filter-type-btn" data-action="filter-type" data-type="bodyweight">Bodyweight</button>
-          <button class="filter-btn filter-type-btn" data-action="filter-type" data-type="cardio">Cardio</button>
-          <button class="filter-btn filter-type-btn" data-action="filter-type" data-type="weights">Weights</button>
-        </div>
-        <div class="filter-row filter-row-muscles">
-          <button class="filter-btn filter-muscle-btn active" data-action="filter-muscle" data-muscle="all">All</button>
-          <button class="filter-btn filter-muscle-btn" data-action="filter-muscle" data-muscle="chest">Chest</button>
-          <button class="filter-btn filter-muscle-btn" data-action="filter-muscle" data-muscle="back">Back</button>
-          <button class="filter-btn filter-muscle-btn" data-action="filter-muscle" data-muscle="shoulders">Shoulders</button>
-          <button class="filter-btn filter-muscle-btn" data-action="filter-muscle" data-muscle="biceps">Biceps</button>
-          <button class="filter-btn filter-muscle-btn" data-action="filter-muscle" data-muscle="triceps">Triceps</button>
-          <button class="filter-btn filter-muscle-btn" data-action="filter-muscle" data-muscle="abs">Abs</button>
-          <button class="filter-btn filter-muscle-btn" data-action="filter-muscle" data-muscle="quads">Legs</button>
-          <button class="filter-btn filter-muscle-btn" data-action="filter-muscle" data-muscle="glutes">Glutes</button>
-          <button class="filter-btn filter-muscle-btn" data-action="filter-muscle" data-muscle="calves">Calves</button>
-        </div>
-        <div id="exercise-list" class="exercise-list"></div>
-      </div>
+<div id="rest" class="rest" hidden><span>Rest</span><b id="rest-left">1:30</b><button data-action="rest-add">+30s</button><button data-action="rest-stop">Done</button></div>
+<div id="sheet" class="overlay" hidden data-dismiss><div class="sheet" id="sheet-body"></div></div>
+<div id="decay" class="overlay mid" hidden data-dismiss><div class="sheet" id="decay-body"></div></div>
+<div id="confirm" class="overlay mid" hidden data-dismiss>
+  <div class="sheet"><div data-confirm-body></div>
+    <div class="row" style="justify-content:flex-end"><button class="btn btn--line" data-confirm="no">Cancel</button><button class="btn" data-confirm="yes">Confirm</button></div>
+  </div>
+</div>
+<div id="toasts" aria-live="polite"></div>
 
-      <!-- Lifestyle -->
-      <div class="lifestyle-section">
-        <h3>Lifestyle</h3>
-        <div class="lifestyle-btns">
-          <button class="btn-lifestyle btn-alcohol" data-action="log-lifestyle" data-type="alcohol">Alcohol (-10 HP)</button>
-          <button class="btn-lifestyle btn-sweets" data-action="log-lifestyle" data-type="sweets">Sweets (-5 HP)</button>
-        </div>
-      </div>
 
-      <!-- Body part XP bars -->
-      <div class="xp-bars-section">
-        <h3>Body Parts</h3>
-        <div id="xp-bars"></div>
-      </div>
-    </section>
-
-    <!-- Tab: Quests -->
-    <section id="tab-questovi" class="tab-panel">
-      <h2>Daily Quests</h2>
-      <div id="quest-list"></div>
-    </section>
-
-    <!-- Tab: Achievements -->
-    <section id="tab-medalje" class="tab-panel">
-      <h2>Achievements</h2>
-      <div id="achievement-list"></div>
-    </section>
-
-    <!-- Tab: Exercises -->
-    <section id="tab-vjezbe" class="tab-panel">
-      <h2>Custom Exercises</h2>
-      <button class="btn-primary" data-action="show-add-exercise">+ Add exercise</button>
-      <div id="custom-exercise-form" style="display:none">
-        <div class="form-group">
-          <label>Name</label>
-          <input type="text" id="ce-name" placeholder="Exercise name" maxlength="30">
-        </div>
-        <div class="form-group">
-          <label>Type</label>
-          <select id="ce-type">
-            <option value="bodyweight">Bodyweight</option>
-            <option value="cardio">Cardio</option>
-            <option value="weights">Weights</option>
-          </select>
-        </div>
-        <div class="form-group">
-          <label>Unit</label>
-          <select id="ce-unit">
-            <option value="reps">Reps</option>
-            <option value="min">Minutes</option>
-            <option value="km">Km</option>
-          </select>
-        </div>
-        <div class="form-group">
-          <label>Calories per unit</label>
-          <input type="number" id="ce-cal" step="0.1" min="0" value="0.5">
-        </div>
-        <div class="form-group">
-          <label>Primary muscle groups</label>
-          <div id="ce-muscles" class="muscle-checkboxes"></div>
-          <div id="ce-muscle-weights" class="muscle-weights"></div>
-        </div>
-        <button class="btn-primary" data-action="save-custom-exercise">Save</button>
-        <button class="btn-secondary" data-action="cancel-custom-exercise">Cancel</button>
-      </div>
-      <div id="custom-exercise-list" class="custom-exercise-list"></div>
-    </section>
-
-    <!-- Tab: Stats -->
-    <section id="tab-statistika" class="tab-panel">
-      <h2>Statistics</h2>
-      <div class="filter-row stats-period-row">
-        <button class="filter-btn stats-period-btn" data-action="stats-period" data-period="day">Today</button>
-        <button class="filter-btn stats-period-btn active" data-action="stats-period" data-period="week">Week</button>
-        <button class="filter-btn stats-period-btn" data-action="stats-period" data-period="month">Month</button>
-        <button class="filter-btn stats-period-btn" data-action="stats-period" data-period="year">Year</button>
-      </div>
-      <div class="stats-summary" id="stats-summary"></div>
-      <h3>Body Part XP</h3>
-      <div id="stats-bodyparts" class="stats-breakdown"></div>
-      <h3>Exercises</h3>
-      <div id="stats-exercises" class="stats-breakdown"></div>
-      <h3>Workout History</h3>
-      <div id="workout-history" class="workout-history"></div>
-    </section>
-
-  </main>
-
-  <!-- ── Bottom Nav ── -->
-  <nav class="bottom-nav">
-    <button class="nav-btn active" data-action="switch-tab" data-tab="trening">
-      <span class="nav-icon">&#9876;</span>
-      <span>Training</span>
-    </button>
-    <button class="nav-btn" data-action="switch-tab" data-tab="questovi">
-      <span class="nav-icon">&#9888;</span>
-      <span>Quests</span>
-    </button>
-    <button class="nav-btn" data-action="switch-tab" data-tab="medalje">
-      <span class="nav-icon">&#127942;</span>
-      <span>Achievements</span>
-    </button>
-    <button class="nav-btn" data-action="switch-tab" data-tab="vjezbe">
-      <span class="nav-icon">&#9881;</span>
-      <span>Exercises</span>
-    </button>
-    <button class="nav-btn" data-action="switch-tab" data-tab="statistika">
-      <span class="nav-icon">&#128200;</span>
-      <span>Stats</span>
-    </button>
-  </nav>
-
-  <!-- ── Firebase SDK (compat) ── -->
+  <!-- Firebase SDK (compat) -->
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 
-  <!-- ── Google Sign-In ── -->
+  <!-- Google Sign-In -->
   <script src="https://accounts.google.com/gsi/client" async defer></script>
 
-  <!-- ── Scripts (order matters) ── -->
+  <!-- Scripts (order matters) -->
   <script src="js/config.js"></script>
   <script src="js/data.js"></script>
+  <script src="js/media.js"></script>
   <script src="js/store.js"></script>
   <script src="js/engine.js"></script>
-  <script src="js/charts.js"></script>
+  <script src="js/helpers.js"></script>
   <script src="js/auth.js"></script>
   <script src="js/app.js"></script>
+  <script src="js/view.js"></script>
 </body>
 </html>

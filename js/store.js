@@ -24,6 +24,8 @@ const Store = (() => {
       achievements: [],
       questsCompleted: 0,
       customExercises: [],
+      programs: null,     // filled with starter programs on first load (P.migratePrograms)
+      activeRun: null,    // workout in progress: { programId, items: [{ exerciseId, sets: [{ v, done }] }] }
     };
   }
 
@@ -164,8 +166,11 @@ const Store = (() => {
     save(state);
   }
 
+  // Local calendar date (YYYY-MM-DD). toISOString() would give the UTC date,
+  // which is still "yesterday" for an hour or two after local midnight in CET/CEST.
   function _today() {
-    return new Date().toISOString().slice(0, 10);
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   }
 
   function freshState() {
