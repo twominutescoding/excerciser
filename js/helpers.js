@@ -293,6 +293,8 @@ const P = (() => {
       const stp = Math.round(workoutSteps(s, x));            // per set, so mixed km / no-km sets keep their own speed
       if (stp) x.steps = stp;
       Object.assign(st, { done: true, v: x.amount, amt: x.amount, xp: { ...x.xpGained }, cal: x.calories, steps: stp || undefined });
+      st.sid = st.sid || 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+      const rec = { sid: st.sid, amount: x.amount, calories: x.calories, xp: { ...x.xpGained }, ...(x.km ? { km: x.km } : {}), ...(stp ? { steps: stp } : {}), ...(st.time ? { time: st.time } : {}) };
       let live = s.workoutLog.find(l => l.live === run.id);
       if (!live) { live = { date: w.date, live: run.id, exercises: [], totalCalories: 0 }; s.workoutLog.push(live); }
       const m = live.exercises.find(e => e.id === x.id);
@@ -302,7 +304,8 @@ const P = (() => {
         if (x.km) m.km = Math.round(((m.km || 0) + x.km) * 100) / 100;
         if (x.steps) m.steps = (m.steps || 0) + x.steps;
         Object.entries(x.xpGained).forEach(([bp, v]) => { m.xpGained[bp] = (m.xpGained[bp] || 0) + v; });
-      } else live.exercises.push({ ...x, xpGained: { ...x.xpGained } });
+        (m.sets = m.sets || []).push(rec);
+      } else live.exercises.push({ ...x, xpGained: { ...x.xpGained }, sets: [rec] });
       live.totalCalories = Math.round(live.exercises.reduce((a, e) => a + (e.calories || 0), 0));
       gained.push(x);
     });
@@ -346,6 +349,7 @@ const P = (() => {
         const r = Engine.rollbackExercise(s, wi, ei, { amount: st.amt ?? st.v, calories: st.cal || 0, xpGained: st.xp });
         if (st.km && entry.km) entry.km = Math.max(0, Math.round((entry.km - st.km) * 100) / 100) || undefined;
         if (st.steps && entry.steps) entry.steps = Math.max(0, entry.steps - st.steps) || undefined;
+        if (entry.sets) entry.sets = entry.sets.filter(r => r.sid !== st.sid);
         if (r) { out.revertedQuests.push(...r.revertedQuests); out.removedAchievements.push(...r.removedAchievements); }
       }
       st.done = false; delete st.amt; delete st.xp; delete st.cal; delete st.steps; delete st.time;
@@ -360,8 +364,55 @@ const P = (() => {
     const run = s.activeRun;
     if (!run) return;
     run.items.filter(it => it.exerciseId === exerciseId).forEach(it => it.sets.forEach(st => {
-      if (st.done) { st.done = false; delete st.amt; delete st.xp; delete st.cal; }
+      if (st.done) { st.done = false; delete st.amt; delete st.xp; delete st.cal; delete st.steps; delete st.time; }
     }));
+  }
+
+  function rollback(s, wi, ei) { const r = Engine.rollbackExercise(s, wi, ei); if (r) r.revertedQuests.push(...Engine.updateWeeklyQuests(s).reverted); return r; }
+
+  // ── Delete one logged set from the journal (any day) ──
+  // Sets of today's live run are unticked there; older entries shrink by that set's own record.
+  // Entries logged before per-set records existed count as one set.
+  function logSetsOf(e) { return e.sets && e.sets.length ? e.sets : [{ amount: e.amount, calories: e.calories, xp: e.xpGained, km: e.km, steps: e.steps }]; }
+  function deleteLogSet(s, wi, ei, si) {
+    const w = s.workoutLog[wi], e = w && w.exercises[ei], recs = e && logSetsOf(e), rec = recs && recs[si];
+    if (!rec) return null;
+    const run = s.activeRun;
+    if (rec.sid && run && w.live === run.id) {
+      for (let i = 0; i < run.items.length; i++) {
+        const k = run.items[i].sets.findIndex(st => st.sid === rec.sid && st.done);
+        if (k >= 0) return { ...unlogSets(s, [[i, k]]), exercise: e };
+      }
+    }
+    if (recs.length < 2) { const r = rollback(s, wi, ei); if (r && w.live && run && w.live === run.id) forgetLogged(s, e.id); return r; }
+    const r = Engine.rollbackExercise(s, wi, ei, { amount: rec.amount, calories: rec.calories || 0, xpGained: rec.xp });
+    if (!r) return null;
+    if (rec.km && e.km) e.km = Math.max(0, Math.round((e.km - rec.km) * 100) / 100) || undefined;
+    if (rec.steps && e.steps) e.steps = Math.max(0, e.steps - rec.steps) || undefined;
+    e.sets = e.sets.filter((_, n) => n !== si);
+    r.revertedQuests.push(...Engine.updateWeeklyQuests(s).reverted);
+    Store.save(s);
+    return r;
+  }
+  // ── Delete every workout logged on a date (watch data stays) ──
+  function deleteDay(s, date) {
+    const out = { revertedQuests: [], removedAchievements: [], count: 0 };
+    const run = s.activeRun;
+    for (let wi = s.workoutLog.length - 1; wi >= 0; wi--) {
+      const w = s.workoutLog[wi];
+      if (w.date !== date) continue;
+      for (let ei = w.exercises.length - 1; ei >= 0; ei--) {
+        const id = w.exercises[ei].id, live = run && w.live === run.id;
+        const r = Engine.rollbackExercise(s, wi, ei);
+        if (!r) continue;
+        out.count++; out.revertedQuests.push(...r.revertedQuests); out.removedAchievements.push(...r.removedAchievements);
+        if (live) forgetLogged(s, id);
+        if (r.workoutDeleted) break;
+      }
+    }
+    out.revertedQuests.push(...Engine.updateWeeklyQuests(s).reverted);
+    Store.save(s);
+    return out;
   }
 
   function todayStats(s) {
@@ -425,10 +476,42 @@ const P = (() => {
     else if (bmr) { resting = Math.round(bmr * (isToday ? (now.getHours() * 60 + now.getMinutes()) / 1440 : 1)); total = resting + active; }
     return { date, isToday, steps, inWorkouts, exercise, stepsKcal, active, resting, total, bmr, watch: !!watch };
   }
+  // Watch steps (minus those already in logged runs and walks) train the heart like walking at half weight
+  function stepsCardioXp(s, date, steps) {
+    const walk = ex(s, 'walking'), net = Math.max(0, steps - dayEnergy(s, date, { steps }).inWorkouts);
+    return Math.round(net / STEPS_PER_MIN * walk.calPerUnit * DATA.STEP_CARDIO * DATA.XP_MULTIPLIER);
+  }
+  // Saves a day's watch data; returns the change in cardio XP
   function setDaily(s, date, steps, total) {
     s.daily = s.daily || {};
+    const prev = (s.daily[date] && s.daily[date].cardioXp) || 0;
     const v = { steps: Math.max(0, Math.round(+steps || 0)), total: Math.max(0, Math.round(+total || 0)) };
+    const xp = v.steps ? stepsCardioXp(s, date, v.steps) : 0;
+    if (xp) v.cardioXp = xp;
     if (v.steps || v.total) s.daily[date] = v; else delete s.daily[date];
+    const bp = s.bodyParts.cardio;
+    if (bp) {
+      bp.xp = Math.max(0, bp.xp + xp - prev);
+      if (xp && (!bp.lastWorkout || date > bp.lastWorkout)) { bp.lastWorkout = date; bp.lastDecayApplied = null; }
+    }
+    return xp - prev;
+  }
+  // One-time: give the heart its XP for cardio already logged (entries, per-set records, today's ticks)
+  function migrateCardio(s) {
+    if (s.cardioV1) return;
+    const bp = s.bodyParts.cardio, cx = (id, amount) => { const x = ex(s, id), f = x && x.muscles.cardio; return f ? Math.round(amount * x.calPerUnit * f * DATA.XP_MULTIPLIER) : 0; };
+    let last = null;
+    s.workoutLog.forEach(w => w.exercises.forEach(e => {
+      const xp = cx(e.id, e.amount);
+      if (!xp || (e.xpGained && e.xpGained.cardio)) return;
+      e.xpGained = { ...(e.xpGained || {}), cardio: xp }; bp.xp += xp;
+      (e.sets || []).forEach(r => { const v = cx(e.id, r.amount); if (v) r.xp = { ...(r.xp || {}), cardio: v }; });
+      if (!last || w.date > last) last = w.date;
+    }));
+    (s.activeRun ? s.activeRun.items : []).forEach(it => it.sets.forEach(st => { if (st.done && st.xp && !st.xp.cardio) { const v = cx(it.exerciseId, st.amt ?? st.v); if (v) st.xp.cardio = v; } }));
+    if (last) { bp.lastWorkout = last; bp.lastDecayApplied = Store.today(); }   // no retroactive decay
+    s.cardioV1 = true;
+    Store.save(s);
   }
   const dailyDates = s => Object.keys(s.daily || {}).sort().reverse();
 
@@ -520,10 +603,10 @@ const P = (() => {
     esc, addDays, exercises, ex, part, media, musclesSorted,
     parts, header, todayCalories, streak, achievements, quests, period, heatmap, records, suggestions, preview,
     logWorkout, lifestyle, addCustom, lastEntries, saveRoutine, deleteRoutine,
-    rollback: (s, wi, ei) => { const r = Engine.rollbackExercise(s, wi, ei); if (r) r.revertedQuests.push(...Engine.updateWeeklyQuests(s).reverted); return r; },
+    rollback, deleteLogSet, deleteDay, logSetsOf,
     weekly: s => Engine.weeklyQuests(s),
     deleteCustom: (s, id) => Store.deleteCustomExercise(s, id),
-    defaultSets, splitAmount, sumSets, programStats, migratePrograms, program, ready, body, dayEnergy, setDaily, dailyDates,
+    defaultSets, splitAmount, sumSets, programStats, migratePrograms, program, ready, body, dayEnergy, setDaily, dailyDates, migrateCardio,
     kcal: (s, x) => Engine.kcalPerUnit(s, x), kcalMin: (s, x) => Engine.kcalPerMin(s, x),
     ensureToday, addToToday, addProgramToToday, logSets, unlogSets, forgetLogged, todayStats,
     radarSVG, toast, confirmDialog, timer, mmss, fmtDate, unitLabel, starterPrograms,

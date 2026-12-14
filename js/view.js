@@ -53,6 +53,8 @@
     const bodyFigure = (list, c) => figure(list, c, muscle);
     return `<svg viewBox="0 0 300 336" role="img" aria-label="Body map coloured by muscle level">
       ${bodyFigure(FRONT, 75)}${bodyFigure(BACK, 225)}
+      ${(([a, t]) => `<path ${a} transform="translate(150 22) scale(1.25)" d="M0 6C-3-2-16-2-16 8c0 8 10 14 16 20 6-6 16-12 16-20 0-10-13-10-16-2Z">${t}</path>`)(muscle('cardio'))}
+      <text class="map-cap" x="150" y="70" text-anchor="middle">CARDIO</text>
       <text class="map-cap" x="75" y="334" text-anchor="middle">FRONT</text><text class="map-cap" x="225" y="334" text-anchor="middle">BACK</text>
     </svg>`;
   }
@@ -411,6 +413,18 @@
       </section>`;
   }
 
+  // History entries grouped into one card per day (newest first)
+  function historyDays(list) {
+    const days = [];
+    list.forEach(({ w, i }) => {
+      let d = days.find(x => x.date === w.date);
+      if (!d) days.push(d = { date: w.date, kcal: 0, rows: [] });
+      d.kcal += w.totalCalories || 0;
+      w.exercises.forEach((x, xi) => d.rows.push({ x, i, xi }));
+    });
+    return days.sort((a, b) => b.date.localeCompare(a.date));
+  }
+
   // ── Journal tab ──
   function journal(ctx) {
     const st = P.period(ctx.S, ctx.period);
@@ -442,9 +456,10 @@
             <span class="meter energy-bar">${g.total ? `<i style="width:${pa}%;background:var(--plum)"></i><i style="width:${100 - pa}%;background:var(--line)"></i>` : ''}</span>
             <span class="mono">${g.total ?? '—'}${g.watch ? '<small style="color:var(--plum)"> ⌚</small>' : ''}<br><small class="muted">${g.active} act.${g.steps ? ` · ${g.steps.toLocaleString('en-GB')} st.` : ''}</small></span></button>`;
         }).join('')}</div></section>
-      <section class="sec"><div class="spread"><h2>History</h2><span class="eyebrow">× undoes an entry</span></div>
-        ${st.history.map(({ w, i }) => `<div class="day"><div class="spread"><b>${P.fmtDate(w.date)}</b><span class="mono muted">${w.totalCalories} kcal</span></div>
-          <ul>${w.exercises.map((x, xi) => `<li><span>${e(x.name)}</span><span class="mono muted">${x.amount} ${x.unit}${x.km ? ` · ${x.km} km` : ''}</span><button class="x" data-action="rollback" data-w="${i}" data-e="${xi}" aria-label="Roll back ${e(x.name)}">×</button></li>`).join('')}</ul></div>`).join('') || '<span class="muted">No workouts recorded for this period.</span>'}
+      <section class="sec"><div class="spread"><h2>History</h2><span class="eyebrow">× deletes, XP goes back</span></div>
+        ${historyDays(st.history).map(d => `<div class="day"><div class="spread"><b>${P.fmtDate(d.date)}</b><span class="row" style="gap:8px"><span class="mono muted">${d.kcal} kcal</span><button class="btn btn--line btn--sm daydel" data-action="day-del" data-date="${d.date}">Delete day</button></span></div>
+          <ul>${d.rows.map(({ x, i, xi }) => { const recs = P.logSetsOf(x); return `<li><span>${e(x.name)}</span><span class="mono muted">${x.amount} ${x.unit}${x.km ? ` · ${x.km} km` : ''}</span><button class="x" data-action="rollback" data-w="${i}" data-e="${xi}" aria-label="Delete all ${e(x.name)} sets">×</button>
+            ${recs.length > 1 ? `<span class="logsets">${recs.map((r, si) => `<button class="chip logset" data-action="set-del-log" data-w="${i}" data-e="${xi}" data-s="${si}" aria-label="Delete set ${si + 1}">${r.amount}${r.km ? ` · ${r.km} km` : ''} <b>×</b></button>`).join('')}</span>` : ''}</li>`; }).join('')}</ul></div>`).join('') || '<span class="muted">No workouts recorded for this period.</span>'}
       </section>`;
   }
 

@@ -73,6 +73,7 @@ const App = (() => {
   function _boot() {
     const S = ctx.S;
     P.migratePrograms(S);
+    P.migrateCardio(S);
     P.ensureToday(S);
     const decay = Engine.applyDecay(S);
     Engine.computeHealth(S);
@@ -187,6 +188,27 @@ const App = (() => {
         ctx.S.programs.forEach(p => { p.items = p.items.filter(it => it.exerciseId !== e.id); });
         ctx.S.activeRun.items = ctx.S.activeRun.items.filter(it => it.exerciseId !== e.id || it.sets.some(st => st.done));
         _saveRerender();
+      });
+    },
+
+    'set-del-log'(b) {
+      const wi = +b.dataset.w, ei = +b.dataset.e, si = +b.dataset.s, w = ctx.S.workoutLog[wi], x = w && w.exercises[ei], r0 = x && P.logSetsOf(x)[si];
+      if (!r0) return;
+      P.confirmDialog(`<strong>Delete this set?</strong><p>${P.esc(x.name)}: ${r0.amount} ${x.unit} from ${P.fmtDate(w.date)}. Its XP and calories are removed.</p>`, () => {
+        const r = P.deleteLogSet(ctx.S, wi, ei, si);
+        if (!r) return;
+        _reverted(r);
+        P.toast(`Set deleted: ${x.name}`, 'bad');
+        rerender();
+      });
+    },
+    'day-del'(b) {
+      const date = b.dataset.date;
+      P.confirmDialog(`<strong>Delete ${P.fmtDate(date)}?</strong><p>Every workout logged that day is removed and its XP taken back. Watch data (steps, kcal) stays.</p>`, () => {
+        const r = P.deleteDay(ctx.S, date);
+        _reverted(r);
+        P.toast(`${P.fmtDate(date)} deleted (${r.count} exercise${r.count === 1 ? '' : 's'})`, 'bad');
+        rerender();
       });
     },
 
@@ -350,8 +372,8 @@ const App = (() => {
     'watch-day'(b) { V.openWatch(ctx, b.dataset.date); },
     'watch-save'() {
       const v = id => document.getElementById(id).value;
-      P.setDaily(ctx.S, ctx.watchDate, v('watch-steps'), v('watch-total'));
-      _closeSheet(); _saveRerender(); P.toast(`Saved ${ctx.watchDate === Store.today() ? 'today' : P.fmtDate(ctx.watchDate)}`);
+      const dxp = P.setDaily(ctx.S, ctx.watchDate, v('watch-steps'), v('watch-total'));
+      _closeSheet(); _saveRerender(); P.toast(`Saved ${ctx.watchDate === Store.today() ? 'today' : P.fmtDate(ctx.watchDate)}${dxp ? ` · ${dxp > 0 ? '+' : ''}${dxp} cardio XP from steps` : ''}`);
     },
     'watch-clear'() { P.setDaily(ctx.S, ctx.watchDate, 0, 0); _closeSheet(); _saveRerender(); P.toast('Day cleared', 'info'); },
     'profile-save'() {

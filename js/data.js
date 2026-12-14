@@ -13,6 +13,7 @@ const DATA = (() => {
     { id: 'hamstrings',name: 'Hamstrings',  icon: '🦿' },
     { id: 'glutes',    name: 'Glutes',      icon: '🍑' },
     { id: 'calves',    name: 'Calves',      icon: '🏃' },
+    { id: 'cardio',    name: 'Cardio',      icon: '❤️' },   // the heart: levels on top of the muscles
   ];
 
   const BODY_PART_IDS = BODY_PARTS.map(bp => bp.id);
@@ -238,7 +239,7 @@ const DATA = (() => {
     const x = EXERCISES.find(e => e.id === id);
     if (!x) throw new Error('ENERGY: unknown exercise ' + id);
     const [met, code, label] = MET[key];
-    Object.assign(x, { met, metCode: code, metLabel: label, sec: x.unit === 'min' ? 60 : sec });
+    Object.assign(x, { met, metCode: code, metLabel: label, metKey: key, sec: x.unit === 'min' ? 60 : sec });
   }));
 
   // Walking / treadmill / running take minutes and/or km. MET comes from speed with the ACSM
@@ -251,6 +252,16 @@ const DATA = (() => {
     dist: kmh, met: acsmMet(kmh), metCode: 'ACSM', metLabel: `${kmh >= RUN_KMH ? 'running' : 'walking'} at ${kmh} km/h (ACSM equation; add km to use your speed)`,
   }));
   EXERCISES.find(e => e.id === 'run_in_place').cadence = 165;
+
+  // Cardio XP comes on top of the muscle shares: muscles.cardio = share of the exercise's effort that
+  // also trains the heart, about as much as the main muscle of a cardio move; HIIT less, carries and crawls a little.
+  const CARDIO_SHARE = { hiit: 0.25, carry: 0.1 };
+  EXERCISES.forEach(x => {
+    const f = x.type === 'cardio' ? 0.4 : x.id === 'bear_crawl' ? 0.15 : CARDIO_SHARE[x.metKey] || 0;
+    if (f) x.muscles.cardio = f;
+  });
+  // Watch steps: cardio XP as walking at half its share (part of them is just moving around)
+  const STEP_CARDIO = 0.2;
   const REF_WEIGHT = 75;          // kg, used until the profile has a body mass
 
   // ── RPG Constants ──
@@ -408,6 +419,8 @@ const DATA = (() => {
       ['glute_bridge', 20, 20], ['curtsy_lunge', 16, 16], ['side_leg_raise', 20, 20], ['glute_bridge_march', 20]] },
     { id: 'r_calves', group: 'part', part: 'calves', name: 'Calves in 10', style: 'HIIT', minutes: 10, items: [
       ['calf_raises', 25, 25], ['single_leg_calf_raise', 15, 15], ['jumping_jacks', 50, 50], ['stair_calf_raise', 20]] },
+    { id: 'r_cardio', group: 'part', part: 'cardio', name: 'Cardio in 10', style: 'HIIT', minutes: 10, items: [
+      ['jumping_jacks', 40, 40], ['high_knees', 1, 1], ['mountain_climb', 30, 30], ['burpees', 10, 10], ['skater_hops', 20, 20], ['run_in_place', 1]] },
   ];
 
   return {
@@ -431,6 +444,7 @@ const DATA = (() => {
     REF_WEIGHT,
     MET,
     RUN_KMH,
+    STEP_CARDIO,
     acsmMet,
     cadence,
     ACHIEVEMENTS,
