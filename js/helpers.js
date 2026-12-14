@@ -147,8 +147,8 @@ const P = (() => {
     entries.forEach(({ exerciseId, amount }) => {
       const e = ex(s, exerciseId);
       if (!e || !(amount > 0)) return;
-      const c = amount * e.calPerUnit;
-      cal += c;
+      const c = amount * e.calPerUnit;                         // XP weight
+      cal += amount * Engine.kcalPerUnit(s, e);                 // real kcal for this body mass
       Object.entries(e.muscles).forEach(([k, pct]) => { xp[k] = (xp[k] || 0) + Math.round(c * pct * DATA.XP_MULTIPLIER * mult); });
     });
     return { cal: Math.round(cal), xp, total: Object.values(xp).reduce((a, b) => a + b, 0) };
@@ -296,7 +296,7 @@ const P = (() => {
       const m = live.exercises.find(e => e.id === x.id);
       if (m) {
         m.amount = Math.round((m.amount + x.amount) * 100) / 100;
-        m.calories += x.calories;
+        m.calories = Math.round((m.calories + x.calories) * 10) / 10;
         Object.entries(x.xpGained).forEach(([bp, v]) => { m.xpGained[bp] = (m.xpGained[bp] || 0) + v; });
       } else live.exercises.push({ ...x, xpGained: { ...x.xpGained } });
       live.totalCalories = Math.round(live.exercises.reduce((a, e) => a + (e.calories || 0), 0));
@@ -320,7 +320,7 @@ const P = (() => {
       .filter(e => e && prevRecords[e.id] && prevRecords[e.id].date !== run.date && e.amount > prevRecords[e.id].amount);
     return {
       ok: true,
-      result: { totalCalories: gained.reduce((a, x) => a + x.calories, 0), exercises: gained },
+      result: { totalCalories: Math.round(gained.reduce((a, x) => a + x.calories, 0)), exercises: gained },
       totalXp: gained.reduce((a, x) => a + Object.values(x.xpGained).reduce((p, q) => p + q, 0), 0),
       quests: completed, achievements: unlocked, newRecords,
       levelUps: DATA.BODY_PART_IDS.map(id => ({ part: part(id), from: before[id], to: Engine.levelFromXp(s.bodyParts[id].xp) })).filter(l => l.to > l.from),
@@ -380,9 +380,27 @@ const P = (() => {
     ];
   }
 
-  // Ready-made programs (DATA.READY_PROGRAMS) in program shape, flagged ready: read-only, never in s.programs
+  // Ready-made programs (DATA.READY_PROGRAMS) in program shape, flagged ready: read-only, never in s.programs.
+  // Programs with a kcal target scale their sets to the user's body mass so they burn about that much.
   const READY = DATA.READY_PROGRAMS.map(r => ({ ...r, ready: true, lastDone: null, items: r.items.map(([exerciseId, ...sets]) => ({ exerciseId, sets })) }));
-  const program = (s, id) => (s.programs || []).find(p => p.id === id) || READY.find(p => p.id === id);
+  function ready(s) {
+    return READY.map(r => {
+      if (!r.kcal) return r;
+      const f = r.kcal / preview(s, r.items.map(it => ({ exerciseId: it.exerciseId, amount: sumSets(it.sets) }))).cal;
+      const scale = (x, v) => (x.unit === 'min' ? Math.max(0.5, Math.round(v * f * 2) / 2) : Math.max(1, Math.round(v * f)));
+      return { ...r, minutes: Math.round(r.minutes * f), items: r.items.map(it => ({ exerciseId: it.exerciseId, sets: it.sets.map(v => scale(ex(s, it.exerciseId), v)) })) };
+    });
+  }
+  const program = (s, id) => (s.programs || []).find(p => p.id === id) || ready(s).find(p => p.id === id);
+
+  // ── Profile: body mass for kcal, BMI, BMR (Mifflin-St Jeor) ──
+  function body(s) {
+    const p = s.profile || {}, w = +p.weight, h = +p.height, a = +p.age;
+    const bmi = w && h ? w / (h / 100) ** 2 : null;
+    const cls = bmi == null ? null : bmi < 18.5 ? ['Underweight', '#3b82c4'] : bmi < 25 ? ['Healthy weight', 'var(--good)'] : bmi < 30 ? ['Overweight', 'var(--decay)'] : ['Obesity', 'var(--bad)'];
+    const bmr = w && h && a && p.sex ? Math.round(10 * w + 6.25 * h - 5 * a + (p.sex === 'f' ? -161 : 5)) : null;
+    return { weight: w || null, height: h || null, age: a || null, sex: p.sex || '', bmi, bmiClass: cls, bmr, mass: Engine.bodyMass(s) };
+  }
 
   function migratePrograms(s) {
     if (s.programs) return;
@@ -466,7 +484,8 @@ const P = (() => {
     rollback: (s, wi, ei) => { const r = Engine.rollbackExercise(s, wi, ei); if (r) r.revertedQuests.push(...Engine.updateWeeklyQuests(s).reverted); return r; },
     weekly: s => Engine.weeklyQuests(s),
     deleteCustom: (s, id) => Store.deleteCustomExercise(s, id),
-    defaultSets, splitAmount, sumSets, programStats, migratePrograms, program, ready: () => READY,
+    defaultSets, splitAmount, sumSets, programStats, migratePrograms, program, ready, body,
+    kcal: (s, x) => Engine.kcalPerUnit(s, x), kcalMin: (s, x) => Engine.kcalPerMin(s, x),
     ensureToday, addToToday, addProgramToToday, logSets, unlogSets, forgetLogged, todayStats,
     radarSVG, toast, confirmDialog, timer, mmss, fmtDate, unitLabel, starterPrograms,
   };

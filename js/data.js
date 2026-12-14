@@ -178,6 +178,69 @@ const DATA = (() => {
     { id: 'db_y_raise', name: 'DB Incline Y-raise', type: 'weights', unit: 'reps', calPerUnit: 0.25, muscles: { shoulders: 0.50, back: 0.50 } },
     { id: 'db_jump_squat', name: 'DB Jump Squat', type: 'weights', unit: 'reps', calPerUnit: 0.65, muscles: { quads: 0.45, glutes: 0.35, calves: 0.10, hamstrings: 0.10 } },
   ];
+  // calPerUnit above is the XP weight only; real kcal come from MET (below) and the user's body mass.
+
+  // ── Energy: MET values from the 2024 Adult Compendium of Physical Activities (pacompendium.com) ──
+  // kcal/min = MET × 3.5 × kg / 200. MET counts working time only, so reps are timed with sec (seconds per rep).
+  const MET = {
+    hold:    [2.8, '02024', 'Calisthenics, light effort (plank, curl ups)'],
+    core:    [3.8, '02022', 'Calisthenics, moderate effort'],
+    bw:      [6.5, '02057', 'Body weight resistance exercises, high intensity'],
+    vig:     [7.5, '02020', 'Calisthenics, vigorous effort (push-ups, pull-ups, jumping jacks)'],
+    hiit:    [11.0, '02214', 'High intensity interval exercise (burpees, mountain climbers, squat jumps)'],
+    wlight:  [3.5, '02054', 'Resistance training, 8-15 reps at varied resistance'],
+    wmid:    [5.0, '02052', 'Resistance training, squats, deadlift'],
+    wvig:    [6.0, '02050', 'Resistance training, free weights, vigorous effort'],
+    carry:   [4.5, '17018', 'Carrying 15-155 lb load, level ground'],
+    walk:    [3.8, '17190', 'Walking, 2.8-3.4 mph, moderate pace'],
+    tread:   [4.8, '17358', 'Walking, treadmill, 3.5-3.9 mph'],
+    jog:     [4.8, '12025', 'Jogging, in place'],
+    run:     [9.3, '12050', 'Running, 6-6.3 mph (10 min/mile)'],
+    bike:    [6.8, '01200', 'Bicycling, stationary, general'],
+    rope:    [11.0, '02068', 'Rope skipping, general'],
+    step:    [7.3, '02002', 'Aerobic step, 6-8 inch step'],
+  };
+  // [MET key, seconds per rep (ignored for minutes), exercise ids]
+  const ENERGY = [
+    ['hold', 0, 'plank side_plank v_sit wall_sit'],
+    ['core', 2, 'crunches reverse_crunch oblique_crunch cross_body_crunch plank_twist side_plank_abduction calf_raises single_leg_calf_raise stair_calf_raise donkey_calf_raise standing_leg_curl'],
+    ['core', 1.5, 'bicycle_crunch russian_twist side_leg_raise plank_shoulder_taps'],
+    ['core', 1, 'flutter_kicks heel_touchers'],
+    ['core', 2.5, 'leg_raises situps jackknife_situp dead_bug glute_bridge glute_bridge_march single_leg_bridge superman lower_back_curl side_biceps_curl leg_biceps_curl wall_pushups'],
+    ['core', 3, 'reverse_plank reverse_hyper'],
+    ['core', 5, 'inchworm'],
+    ['bw', 2.5, 'pushups wide_pushups incline_pushups close_grip_pushups diamond_pushups decline_pushups dips_chair floor_dips kneeling_tricep_ext reverse_pushups'],
+    ['bw', 3, 'pike_pushups shoulder_tap_pushups squats lunges step_ups curtsy_lunge split_squats walking_lunges sissy_squat towel_row inverted_row bw_standing_row hamstring_slide high_knee_lunge'],
+    ['vig', 2, 'clap_pushups'],
+    ['vig', 3, 'archer_pushups pullups chinups'],
+    ['vig', 3.5, 'handstand_pushups'],
+    ['vig', 4, 'pistol_squat nordic_curl'],
+    ['vig', 1, 'jumping_jacks knee_drive'],
+    ['vig', 1.5, 'star_jumps'],
+    ['vig', 1.2, 'skater_hops'],
+    ['vig', 0, 'bear_crawl high_knees ski_step'],
+    ['hiit', 0.8, 'mountain_climb'],
+    ['hiit', 2, 'jump_squats jump_lunges'],
+    ['hiit', 2.5, 'drop_jump_squat db_jump_squat'],
+    ['hiit', 3, 'broad_jump'],
+    ['hiit', 3.5, 'burpees'],
+    ['hiit', 4, 'jack_burpees db_burpee'],
+    ['wlight', 3, 'db_flyes db_lateral_raise db_front_raise db_bicep_curl db_hammer_curl db_tricep_ext db_kickback db_calf_raise db_shrug db_upright_row db_rear_fly db_lateral_front_raise db_alt_curl db_concentration_curl db_zottman_curl db_cross_hammer_curl db_reverse_curl db_overhead_tricep_ext db_one_arm_tricep_ext db_tate_press db_single_calf_raise db_side_bend db_spell_caster db_incline_fly db_leg_curl db_seated_calf_raise db_y_raise'],
+    ['wmid', 3, 'db_bench_press db_shoulder_press db_row db_pullover db_floor_press db_arnold_press db_overhead_press db_close_grip_press db_one_arm_row db_rear_delt_row db_incline_press db_incline_row'],
+    ['wvig', 3.5, 'db_deadlift db_goblet_squat db_lunge db_squat db_romanian_deadlift db_rear_lunge db_bulgarian_split_squat db_sumo_pull_through db_stiff_leg_deadlift'],
+    ['wvig', 4, 'db_single_leg_deadlift'],
+    ['wvig', 3, 'db_clean db_snatch db_push_press'],
+    ['carry', 0, 'db_farmers_walk'],
+    ['walk', 0, 'walking'], ['tread', 0, 'treadmill'], ['jog', 0, 'run_in_place'], ['run', 0, 'running'],
+    ['bike', 0, 'cycling'], ['rope', 0, 'jump_rope'], ['step', 0, 'back_forth_step'],
+  ];
+  ENERGY.forEach(([key, sec, ids]) => ids.split(' ').forEach(id => {
+    const x = EXERCISES.find(e => e.id === id);
+    if (!x) throw new Error('ENERGY: unknown exercise ' + id);
+    const [met, code, label] = MET[key];
+    Object.assign(x, { met, metCode: code, metLabel: label, sec: x.unit === 'min' ? 60 : sec });
+  }));
+  const REF_WEIGHT = 75;          // kg, used until the profile has a body mass
 
   // ── RPG Constants ──
   // XP needed for level N: BASE_XP * (GROWTH ^ (N-1))
@@ -299,15 +362,20 @@ const DATA = (() => {
   })));
 
   // ── Ready-made programs ── read-only templates; items: [exerciseId, ...sets]
-  // group 'burn': kcal targets by the calPerUnit estimates (≈ 75 kg person); group 'part': ~10 min per muscle (part = body part id)
+  // group 'burn': sets scale to the user's body mass to hit kcal (base sets ≈ 75 kg); group 'part': ~10 min per muscle (part = body part id)
   const READY_PROGRAMS = [
-    { id: 'r_burn100', group: 'burn', name: 'Burn 100 kcal', style: 'HIIT', minutes: 16, items: [
+    { id: 'r_burn50', group: 'burn', kcal: 50, name: 'Burn 50 kcal', style: 'Quick HIIT', minutes: 7, items: [
+      ['jumping_jacks', 40], ['burpees', 10], ['jump_squats', 15], ['mountain_climb', 30], ['high_knees', 1]] },
+    { id: 'r_burn100', group: 'burn', kcal: 100, name: 'Burn 100 kcal', style: 'HIIT', minutes: 16, items: [
       ['jumping_jacks', 50, 50], ['burpees', 12, 12], ['high_knees', 1, 1, 1], ['jump_squats', 15, 15], ['mountain_climb', 30, 30], ['plank', 1]] },
-    { id: 'r_burn200', group: 'burn', name: 'Burn 200 kcal', style: 'HIIT + strength', minutes: 32, items: [
+    { id: 'r_burn200', group: 'burn', kcal: 200, name: 'Burn 200 kcal', style: 'HIIT + strength', minutes: 32, items: [
       ['jumping_jacks', 50, 50], ['high_knees', 1, 1, 1], ['burpees', 12, 12, 12], ['jump_squats', 15, 15, 15],
       ['mountain_climb', 30, 30, 30], ['skater_hops', 20, 20], ['jump_rope', 2, 2], ['pushups', 15, 15], ['plank', 1, 1]] },
-    { id: 'r_burn300', group: 'burn', name: 'Burn 300 kcal', style: 'Run + HIIT', minutes: 36, items: [
+    { id: 'r_burn300', group: 'burn', kcal: 300, name: 'Burn 300 kcal', style: 'Run + HIIT', minutes: 36, items: [
       ['jumping_jacks', 40], ['running', 15], ['burpees', 15, 15, 15], ['jump_lunges', 20, 20, 20], ['mountain_climb', 30, 30], ['jump_rope', 2, 1], ['plank', 1, 1]] },
+
+    { id: 'r_burn500', group: 'burn', kcal: 500, name: 'Burn 500 kcal', style: 'Run + rope + strength', minutes: 55, items: [
+      ['jumping_jacks', 50], ['running', 25], ['jump_rope', 3, 3], ['squats', 20, 20, 20], ['pushups', 15, 15, 15], ['burpees', 12, 12], ['walking_lunges', 20, 20], ['plank', 1, 1]] },
 
     { id: 'r_chest', group: 'part', part: 'chest', name: 'Chest in 10', style: 'Strength', minutes: 10, items: [
       ['pushups', 15, 12, 10], ['wide_pushups', 12, 10], ['decline_pushups', 10, 8], ['db_flyes', 12, 12]] },
@@ -349,6 +417,7 @@ const DATA = (() => {
     QUEST_TEMPLATES,
     WEEKLY_QUEST_TEMPLATES,
     READY_PROGRAMS,
+    REF_WEIGHT,
     ACHIEVEMENTS,
   };
 })();

@@ -14,6 +14,7 @@ const App = (() => {
     tab: 'body',
     ftype: 'all',
     fmuscle: 'all',
+    sort: 'default',          // library + picker: 'default' | 'kcal' (most kcal per minute first)
     query: '',
     period: 'week',
     focusPart: null,
@@ -28,6 +29,7 @@ const App = (() => {
     if (ctx.ftype !== 'all') list = list.filter(e => e.type === ctx.ftype);
     if (ctx.fmuscle !== 'all') list = list.filter(e => e.muscles && e.muscles[ctx.fmuscle]);
     if (ctx.query) list = list.filter(e => e.name.toLowerCase().includes(ctx.query.toLowerCase()));
+    if (ctx.sort === 'kcal') list = [...list].sort((a, b) => (P.kcalMin(ctx.S, b) || 0) - (P.kcalMin(ctx.S, a) || 0));
     return list;
   }
 
@@ -115,6 +117,20 @@ const App = (() => {
   }
   function _saveRerender() { Store.save(ctx.S); rerender(); }
   const _newProgram = () => ({ id: 'p_' + Date.now(), name: `Program ${ctx.S.programs.length + 1}`, items: [], lastDone: null });
+  // Profile fields save as you type; out-of-range numbers are ignored until they make sense
+  const PROF = { 'prof-weight': ['weight', 30, 250], 'prof-height': ['height', 120, 230], 'prof-age': ['age', 12, 100] };
+  function _profileInput(t) {
+    const p = ctx.S.profile;
+    if (t.id === 'prof-name') { if (!t.value.trim()) return; p.name = t.value.trim().slice(0, 30); }
+    else if (t.id === 'prof-sex') p.sex = t.value;
+    else if (PROF[t.id]) {
+      const [k, lo, hi] = PROF[t.id], v = parseFloat(t.value);
+      if (t.value === '') delete p[k]; else if (v >= lo && v <= hi) p[k] = Math.round(v * 10) / 10; else return;
+    }
+    Store.save(ctx.S);
+    V.renderProfileStats(ctx);
+    rerender();
+  }
   const _closeSheet = () => { document.getElementById('sheet').hidden = true; };
 
   // ── Actions ──
@@ -316,6 +332,9 @@ const App = (() => {
       P.toast(`${p.name} added to today`);
     },
 
+    sort(b) { ctx.sort = b.dataset.sort; b.closest('#sheet') ? V.openPicker(ctx) : rerender(); },
+    'profile-open'() { V.openProfile(ctx); },
+
     // Exercise picker (multi-select) for the program editor or today's workout
     'pick-open'(b) { ctx.pick = { target: b.dataset.target, sel: new Set(), query: '', type: 'all' }; V.openPicker(ctx); },
     'pick-toggle'(b) { const s = ctx.pick.sel, id = b.dataset.id; s.has(id) ? s.delete(id) : s.add(id); V.renderPickList(ctx); },
@@ -377,6 +396,7 @@ const App = (() => {
         });
       }
       if (t.id === 'search') { ctx.query = t.value; V.renderList(ctx); }
+      if (t.id && t.id.startsWith('prof-')) _profileInput(t);
       if (t.id === 'pick-search') { ctx.pick.query = t.value; V.renderPickList(ctx); }
       if (t.id === 'prog-name') { const p = _prog(ctx.prog.id); if (p) { p.name = t.value.slice(0, 40) || 'Untitled'; Store.save(ctx.S); } }
       if (t.dataset.progSet) {

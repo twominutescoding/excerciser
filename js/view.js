@@ -68,7 +68,7 @@
       <button class="avatar" id="avatar" aria-label="Account" aria-expanded="${acctOpen}">${e(h.name[0] || '?').toUpperCase()}</button>
       <div class="who"><b>${e(h.name)}</b><span class="muted" style="font-size:13px">Level ${h.level} · ${h.streak ? `${h.streak}-day streak` : 'no streak'} · ${h.todayCal} kcal today</span></div>
       <div class="gauges">${gauge(h.hp, 'var(--bad)', 'HP', h.hp)}${gauge(h.form, 'var(--good)', 'Form', h.form)}</div>
-      <div class="acct" ${acctOpen ? '' : 'hidden'}><span class="muted" style="padding:12px 18px 4px;font-size:13px">${e(App.ctx.user?.email || '')}</span><button data-action="logout">Sign out</button></div>`;
+      <div class="acct" ${acctOpen ? '' : 'hidden'}><span class="muted" style="padding:12px 18px 4px;font-size:13px">${e(App.ctx.user?.email || '')}</span><button data-action="profile-open">Profile &amp; body</button><button data-action="logout">Sign out</button></div>`;
   }
 
   // ── Body tab ──
@@ -82,6 +82,7 @@
         ${ts.all ? `<button class="panel todaybar" data-action="tab" data-tab="today">
           <span><span class="eyebrow" style="color:var(--plum)">Today's workout</span><b>${ts.done}/${ts.all} sets · +${ts.xp} XP</b></span>
           <span class="meter"><i style="width:${ts.done / ts.all * 100}%;background:var(--plum)"></i></span><span class="mono">Open →</span></button>` : ''}
+        ${P.body(S).weight ? '' : `<button class="panel nudge" data-action="profile-open"><b>Set your weight for real calories</b><span class="muted">Calories are estimated for ${DATA.REF_WEIGHT} kg until you add yours in Profile.</span></button>`}
         <div class="panel map">${bodyMap(ctx)}
           <div class="legend" style="margin-top:8px"><span>Lv 0</span><span class="ramp"></span><span>Lv 10</span><span class="dash" style="margin-left:8px"></span><span>${risk} fading</span><span class="hitkey" style="margin-left:8px"></span><span>trained today</span></div>
         </div>
@@ -114,7 +115,7 @@
     const ex = P.exercises(ctx.S).filter(x => (x.muscles[p.id] || 0) >= 0.25).sort((a, b) => b.muscles[p.id] - a.muscles[p.id]).slice(0, 6);
     const run = ctx.S.activeRun, inToday = new Set(run ? run.items.map(it => it.exerciseId) : []);
     const got = P.todayStats(ctx.S).muscles[p.id] || 0;
-    const rp = P.ready().find(r => r.part === p.id);
+    const rp = P.ready(ctx.S).find(r => r.part === p.id);
     return `<div class="panel muscle">
       <div class="muscle-head"><div><span class="eyebrow">${p.daysSince === null ? 'Never trained' : p.daysSince === 0 ? 'Trained today' : `Last trained ${p.daysSince} d ago`}</span><h2>${p.name}</h2></div><span class="lvl"><small>Lv</small>${p.level}</span></div>
       <div class="meter" style="height:10px"><i style="width:${p.pct}%;background:var(--plum)"></i><i class="decay" style="left:${p.decayLeft}%;width:${p.decayPct}%"></i></div>
@@ -212,7 +213,7 @@
 
   // Ready-made programs: calorie burners open, 10-minute muscle sessions folded
   function readyList(S) {
-    const all = P.ready();
+    const all = P.ready(S);
     const group = (title, sub, list, open) => `<details class="panel achcat readycat" ${open ? 'open' : ''}><summary><span><b>${title}</b><br><span class="muted" style="font-size:13px">${sub}</span></span></summary>
       <div class="list">${list.map(p => progCard(S, p)).join('')}</div></details>`;
     return `<div class="spread" style="margin-top:18px"><h2>Ready-made</h2></div>
@@ -258,6 +259,36 @@
       <button class="btn btn--plum" data-action="prog-add" data-id="${p.id}" style="padding:14px">Add to today's workout</button>`;
   }
 
+  // ── Calories per exercise (Compendium MET × body mass) and the kcal sort shared by library and picker ──
+  const fmtKcal = v => (v >= 10 ? Math.round(v) : v >= 1 ? v.toFixed(1) : v.toFixed(2));
+  const kcalTxt = (S, x) => (x.met ? `${Math.round(P.kcalMin(S, x))} kcal/min` : `${fmtKcal(P.kcal(S, x))} kcal/${unitShort(x.unit).replace(/s$/, '')}`);
+  const byKcal = (S, list) => [...list].sort((a, b) => (P.kcalMin(S, b) || 0) - (P.kcalMin(S, a) || 0));
+  const sortSeg = ctx => `<div class="seg">${[['default', 'Default order'], ['kcal', 'Most kcal / min']].map(([k, l]) => `<button data-action="sort" data-sort="${k}" ${pressed(ctx.sort === k)}>${l}</button>`).join('')}</div>`;
+
+  // BMI half-gauge: 15 … 40 across the arc, coloured bands, needle at the value
+  function bmiGauge(b) {
+    const lo = 15, hi = 40, cx = 110, cy = 104, r = 84;
+    const pt = (v, rr = r) => { const a = Math.PI * (1 - (Math.min(hi, Math.max(lo, v)) - lo) / (hi - lo)); return [cx + rr * Math.cos(a), cy - rr * Math.sin(a)].map(n => n.toFixed(1)); };
+    const arc = (a, z, col) => { const [x1, y1] = pt(a), [x2, y2] = pt(z); return `<path d="M${x1} ${y1} A${r} ${r} 0 0 1 ${x2} ${y2}" stroke="${col}" stroke-width="16" fill="none"/>`; };
+    const [nx, ny] = b.bmi ? pt(b.bmi, r - 22) : [cx, cy];
+    return `<svg viewBox="0 0 220 128" class="bmi" role="img" aria-label="BMI ${b.bmi ? b.bmi.toFixed(1) : 'unknown'}">
+      ${arc(15, 18.5, '#3b82c4')}${arc(18.5, 25, 'var(--good)')}${arc(25, 30, 'var(--decay)')}${arc(30, 40, 'var(--bad)')}
+      ${[18.5, 25, 30].map(v => { const [x, y] = pt(v, r + 16); return `<text x="${x}" y="${y}" text-anchor="middle" class="bmi-tick">${v}</text>`; }).join('')}
+      ${b.bmi ? `<line x1="${cx}" y1="${cy}" x2="${nx}" y2="${ny}" stroke="var(--ink)" stroke-width="3" stroke-linecap="round"/><circle cx="${cx}" cy="${cy}" r="6" fill="var(--ink)"/>` : ''}
+      <text x="${cx}" y="${cy + 22}" text-anchor="middle" class="bmi-val">${b.bmi ? b.bmi.toFixed(1) : '—'}</text>
+    </svg>`;
+  }
+  function profileStats(S) {
+    const b = P.body(S);
+    return `${bmiGauge(b)}
+      <div style="text-align:center;margin-top:-4px"><b style="color:${b.bmiClass ? b.bmiClass[1] : 'var(--mute)'}">${b.bmiClass ? b.bmiClass[0] : 'Enter height and weight'}</b>
+        ${b.bmi && b.height ? `<div class="muted" style="font-size:13px">Healthy range for ${b.height} cm: ${(18.5 * (b.height / 100) ** 2).toFixed(0)}–${(24.9 * (b.height / 100) ** 2).toFixed(0)} kg</div>` : ''}</div>
+      <div class="tiles" style="grid-template-columns:repeat(2,1fr)">
+        <div><span class="eyebrow">BMR (rest)</span><span class="big" style="font-size:20px">${b.bmr ? b.bmr + ' kcal' : '—'}</span><small class="muted">${b.bmr ? 'per day, Mifflin-St Jeor' : 'needs age and sex'}</small></div>
+        <div><span class="eyebrow">Calories use</span><span class="big" style="font-size:20px">${b.mass} kg</span><small class="muted">${b.weight ? 'your body mass' : 'default until you set it'}</small></div>
+      </div>`;
+  }
+
   // ── Exercise picker sheet ──
   function pickFiltered(ctx) {
     let list = P.exercises(ctx.S);
@@ -266,7 +297,7 @@
     if (q) list = list.filter(x => x.name.toLowerCase().includes(q) || Object.keys(x.muscles).some(k => P.part(k).name.toLowerCase().includes(q)));
     const part = ctx.pick.part;      // set when opened from a muscle: only exercises that work it, best first
     if (part) list = list.filter(x => x.muscles[part] > 0).sort((a, b) => b.muscles[part] - a.muscles[part]);
-    return list;
+    return ctx.sort === 'kcal' ? byKcal(ctx.S, list) : list;
   }
   function renderPickList(ctx) {
     const box = $('pick-list');
@@ -274,7 +305,7 @@
     const part = ctx.pick.part, inToday = new Set(ctx.pick.target === 'run' ? ctx.S.activeRun.items.map(it => it.exerciseId) : []);
     box.innerHTML = pickFiltered(ctx).map(x => {
       const on = ctx.pick.sel.has(x.id);
-      const info = part ? `${Math.round(x.muscles[part] * 100)}% ${P.part(part).name.toLowerCase()}` : P.musclesSorted(x).slice(0, 3).map(([k]) => P.part(k).name).join(' · ');
+      const info = kcalTxt(ctx.S, x) + ' · ' + (part ? `${Math.round(x.muscles[part] * 100)}% ${P.part(part).name.toLowerCase()}` : P.musclesSorted(x).slice(0, 3).map(([k]) => P.part(k).name).join(' · '));
       return `<div class="lrow ${on ? 'on' : ''}">${pic(x)}<div style="min-width:0"><b>${e(x.name)}</b><small>${info}${inToday.has(x.id) ? ' · <span style="color:var(--good)">in today</span>' : ''}</small></div>
         <button class="round" data-action="pick-toggle" data-id="${x.id}" aria-pressed="${on}" aria-label="Select ${e(x.name)}">${on ? '✓' : '+'}</button></div>`;
     }).join('') || '<span class="muted">Nothing matches.</span>';
@@ -292,6 +323,7 @@
         <input id="search" class="field" type="search" placeholder="Search ${P.exercises(S).length} exercises" value="${e(ctx.query)}">
         <div class="seg">${[['all', 'All'], ['bodyweight', 'Bodyweight'], ['cardio', 'Cardio'], ['weights', 'Weights']].map(([k, l]) => `<button data-action="ftype" data-type="${k}" ${pressed(ctx.ftype === k)}>${l}</button>`).join('')}</div>
         <div class="seg">${[['all', 'Any muscle'], ...DATA.BODY_PARTS.map(p => [p.id, p.name])].map(([k, l]) => `<button data-action="fmuscle" data-muscle="${k}" ${pressed(ctx.fmuscle === k)}>${l}</button>`).join('')}</div>
+        ${sortSeg(ctx)}
         <div class="list" id="lib"></div>
       </section>
       <section class="sec">
@@ -301,7 +333,7 @@
           <div class="three">
             <label>Type<select id="ce-type" class="field"><option value="bodyweight">Bodyweight</option><option value="cardio">Cardio</option><option value="weights">Weights</option></select></label>
             <label>Unit<select id="ce-unit" class="field"><option value="reps">Reps</option><option value="min">Minutes</option><option value="km">Km</option></select></label>
-            <label>kcal / unit<input id="ce-cal" class="field" type="number" step="0.1" min="0" value="0.5"></label>
+            <label>kcal / unit (${DATA.REF_WEIGHT} kg)<input id="ce-cal" class="field" type="number" step="0.1" min="0" value="0.5"></label>
           </div>
           <label>Muscles worked</label>
           <div class="row">${DATA.BODY_PARTS.map(p => `<button class="btn btn--sm ${w.has(p.id) ? 'btn--plum' : 'btn--line'}" data-action="ce-muscle" data-id="${p.id}" ${pressed(w.has(p.id))}>${p.name}</button>`).join('')}</div>
@@ -318,7 +350,7 @@
     box.innerHTML = App.filtered().map(x => {
       return `<div class="lrow">
         <button class="thumbbtn" data-action="info" data-id="${x.id}" aria-label="How to do ${e(x.name)}">${pic(x)}</button>
-        <div style="min-width:0"><b>${e(x.name)}</b><small>${P.musclesSorted(x).map(([k, v]) => `${P.part(k).name} ${Math.round(v * 100)}%`).join(' · ')}</small></div>
+        <div style="min-width:0"><b>${e(x.name)}</b><small>${kcalTxt(ctx.S, x)} · ${P.musclesSorted(x).map(([k, v]) => `${P.part(k).name} ${Math.round(v * 100)}%`).join(' · ')}</small></div>
         <button class="round" data-action="to-prog-open" data-id="${x.id}" aria-label="Add ${e(x.name)} to today or a program">+</button>
       </div>`;
     }).join('') || '<span class="muted">Nothing matches.</span>';
@@ -406,7 +438,7 @@
 
   document.addEventListener('click', ev => {
     if (ev.target.closest('#avatar')) { acctOpen = !acctOpen; top(App.ctx); return; }
-    if (acctOpen && !ev.target.closest('.acct')) { acctOpen = false; top(App.ctx); }
+    if (acctOpen && (!ev.target.closest('.acct') || ev.target.closest('[data-action]'))) { acctOpen = false; top(App.ctx); }
   });
 
   const View = {
@@ -432,7 +464,8 @@
       $('sheet-body').innerHTML = `<div class="grab"></div>
         <div class="spread"><h2>${e(x.name)}</h2><button class="x" data-close aria-label="Close">×</button></div>
         ${m ? `<img class="gif" src="${m.gif}" alt="${e(x.name)} demonstration">` : '<p class="muted">No demonstration for this exercise.</p>'}
-        <div class="tiles" style="grid-template-columns:repeat(3,1fr)"><div><span class="eyebrow">Type</span><b>${x.type}</b></div><div><span class="eyebrow">kcal/${x.unit}</span><span class="big" style="font-size:20px">${x.calPerUnit}</span></div><div><span class="eyebrow">Best</span><span class="big" style="font-size:20px">${pr ? pr.amount : '—'}</span></div></div>
+        <div class="tiles" style="grid-template-columns:repeat(3,1fr)"><div><span class="eyebrow">Type</span><b>${x.type}</b></div><div><span class="eyebrow">kcal/${unitShort(x.unit).replace(/s$/, '')}</span><span class="big" style="font-size:20px">${fmtKcal(P.kcal(ctx.S, x))}</span></div><div><span class="eyebrow">Best</span><span class="big" style="font-size:20px">${pr ? pr.amount : '—'}</span></div></div>
+        <p class="muted" style="margin:0;font-size:13px">${x.met ? `≈ ${Math.round(P.kcalMin(ctx.S, x))} kcal per minute of work at ${P.body(ctx.S).mass} kg${x.unit === 'reps' ? ` (~${x.sec}s per rep)` : ''}. MET ${x.met}: ${e(x.metLabel)} — Compendium of Physical Activities 2024, code ${x.metCode}.` : `Your own estimate, scaled to ${P.body(ctx.S).mass} kg.`}</p>
         <div class="panel">${P.musclesSorted(x).map(([k, v]) => `<div class="brow"><span>${P.part(k).name}</span><div class="meter"><i style="width:${v * 100}%;background:var(--plum)"></i></div><span class="mono">${Math.round(v * 100)}%</span></div>`).join('')}</div>
         ${m ? `<h3>How to do it</h3><ol class="steps">${m.steps.map(s => `<li>${e(s)}</li>`).join('')}</ol><p class="credit">Animation © <a href="https://gymvisual.com/" target="_blank" rel="noopener">Gym visual</a></p>` : ''}
         ${todayPanel(ctx, x)}
@@ -453,12 +486,28 @@
         ${ctx.pick.part ? `<div class="chips"><button class="chip" data-action="pick-part-clear" aria-label="Show all muscles">${P.part(ctx.pick.part).name} ×</button></div>` : ''}
         <input id="pick-search" class="field" type="search" placeholder="Search by name or muscle" value="${e(ctx.pick.query)}">
         <div class="seg">${[['all', 'All'], ['bodyweight', 'No equipment'], ['weights', 'Dumbbells'], ['cardio', 'Cardio']].map(([k, l]) => `<button data-action="pick-type" data-type="${k}" ${pressed(ctx.pick.type === k)}>${l}</button>`).join('')}</div>
+        ${sortSeg(ctx)}
         <div class="list" id="pick-list"></div>
         <div class="pick-foot"><button class="btn btn--plum" id="pick-add" data-action="pick-add" style="width:100%;padding:14px">Select exercises</button></div>`;
       $('sheet').hidden = false;
       renderPickList(ctx);
     },
     renderPickList: ctx => renderPickList(ctx),
+    openProfile(ctx) {
+      const p = ctx.S.profile || {};
+      const num = (id, label, v, min, max, step) => `<label>${label}<input id="${id}" class="field" type="number" inputmode="decimal" min="${min}" max="${max}" step="${step}" value="${v ?? ''}"></label>`;
+      $('sheet-body').innerHTML = `<div class="grab"></div>
+        <div class="spread"><h2>Profile &amp; body</h2><button class="x" data-close aria-label="Close">×</button></div>
+        <div class="panel form">
+          <label>Name<input id="prof-name" class="field" maxlength="30" value="${e(p.name || '')}"></label>
+          <div class="three">${num('prof-weight', 'Weight (kg)', p.weight, 30, 250, 0.1)}${num('prof-height', 'Height (cm)', p.height, 120, 230, 1)}${num('prof-age', 'Age', p.age, 12, 100, 1)}</div>
+          <label>Sex (for BMR)<select id="prof-sex" class="field"><option value="">—</option><option value="m" ${p.sex === 'm' ? 'selected' : ''}>Male</option><option value="f" ${p.sex === 'f' ? 'selected' : ''}>Female</option></select></label>
+        </div>
+        <div id="prof-stats">${profileStats(ctx.S)}</div>
+        <p class="muted" style="font-size:13px;margin:0">Exercise calories use your body mass: kcal/min = MET × 3.5 × kg ÷ 200 (Compendium of Physical Activities 2024). Height, age and sex feed BMI and resting metabolism (BMR). XP does not depend on body mass.</p>`;
+      $('sheet').hidden = false;
+    },
+    renderProfileStats(ctx) { const b = $('prof-stats'); if (b) b.innerHTML = profileStats(ctx.S); },
     decay(r) {
       $('decay-body').innerHTML = `
         <span class="eyebrow" style="color:var(--decay)">While you were away</span>

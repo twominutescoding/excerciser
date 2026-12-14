@@ -274,3 +274,8 @@ button.quest { border: 0; width: 100%; text-align: left; color: var(--ink); font
 .achcat .award { background: var(--bg); }
 .readycat .list { padding: 0 12px 12px; }
 .readycat .prog { background: var(--bg); }
+/* Profile: BMI gauge + nudge */
+.bmi { width: 100%; max-width: 300px; display: block; margin: 0 auto; }
+.bmi-tick { fill: var(--mute); font: 500 10px var(--mono); }
+.bmi-val { fill: var(--ink); font: 700 22px var(--display); }
+.nudge { display: grid; gap: 2px; text-align: left; border: 1px dashed var(--plum); background: var(--plum-soft); cursor: pointer; }

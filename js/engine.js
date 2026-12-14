@@ -38,6 +38,16 @@ const Engine = (() => {
     return Math.floor(sum / levels.length);
   }
 
+  // ── Energy ── kcal from Compendium METs and the user's body mass; calPerUnit stays the XP weight
+  const bodyMass = state => +(state.profile && state.profile.weight) || DATA.REF_WEIGHT;
+  // kcal per minute of work (null for custom exercises, which have no MET)
+  const kcalPerMin = (state, ex) => (ex.met ? ex.met * 3.5 * bodyMass(state) / 200 : null);
+  // kcal per unit (rep or minute); custom exercises scale their own estimate by body mass
+  function kcalPerUnit(state, ex) {
+    if (ex.met) return kcalPerMin(state, ex) * ex.sec / 60;
+    return ex.calPerUnit * bodyMass(state) / DATA.REF_WEIGHT;
+  }
+
   // ── Process Workout ──
 
   function processWorkout(state, exerciseEntries) {
@@ -53,12 +63,13 @@ const Engine = (() => {
       const exercise = allExercises.find(e => e.id === entry.exerciseId);
       if (!exercise) return;
 
-      const calories = entry.amount * exercise.calPerUnit;
+      const calories = entry.amount * kcalPerUnit(state, exercise);
+      const effort = entry.amount * exercise.calPerUnit;            // XP basis, independent of body mass
       totalCalories += calories;
       const exerciseXpMap = {};
 
       Object.entries(exercise.muscles).forEach(([bodyPartId, pct]) => {
-        const rawXp = calories * pct * DATA.XP_MULTIPLIER * healthMult;
+        const rawXp = effort * pct * DATA.XP_MULTIPLIER * healthMult;
         const xp = Math.round(rawXp);
         exerciseXpMap[bodyPartId] = xp;
 
@@ -74,7 +85,7 @@ const Engine = (() => {
         name: exercise.name,
         amount: entry.amount,
         unit: exercise.unit,
-        calories: Math.round(calories),
+        calories: Math.round(calories * 10) / 10,
         xpGained: exerciseXpMap,
       });
     });
@@ -118,7 +129,7 @@ const Engine = (() => {
     // 2. Shrink the entry, or remove it (and the workout itself if it became empty)
     if (partial) {
       ex.amount = Math.round((ex.amount - part.amount) * 100) / 100;
-      ex.calories = Math.max(0, (ex.calories || 0) - (part.calories || 0));
+      ex.calories = Math.max(0, Math.round(((ex.calories || 0) - (part.calories || 0)) * 10) / 10);
       Object.entries(gained || {}).forEach(([bpId, xp]) => { ex.xpGained[bpId] = Math.max(0, (ex.xpGained[bpId] || 0) - xp); });
     } else {
       workout.exercises.splice(exerciseIdx, 1);
@@ -573,6 +584,9 @@ const Engine = (() => {
     updateQuestProgress,
     checkAchievements,
     achievementStats: _computeStats,
+    kcalPerUnit,
+    kcalPerMin,
+    bodyMass,
     generateWeeklyQuests,
     weeklyQuests,
     updateWeeklyQuests,
