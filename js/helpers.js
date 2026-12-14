@@ -285,18 +285,22 @@ const P = (() => {
     const gained = [];
     refs.forEach(([i, k]) => {
       const it = run.items[i], st = it && it.sets[k];
-      if (!st || st.done || !(st.v > 0)) return;
-      const w = Engine.processWorkout(s, [{ exerciseId: it.exerciseId, amount: st.v }]);
+      if (!st || st.done || !(st.v > 0 || st.km > 0)) return;
+      const w = Engine.processWorkout(s, [{ exerciseId: it.exerciseId, amount: st.v, km: st.km }]);
       s.workoutLog.pop();                       // merged into the live entry below
       const x = w.exercises[0];
       if (!x) return;
-      Object.assign(st, { done: true, amt: x.amount, xp: { ...x.xpGained }, cal: x.calories });
+      const stp = Math.round(workoutSteps(s, x));            // per set, so mixed km / no-km sets keep their own speed
+      if (stp) x.steps = stp;
+      Object.assign(st, { done: true, v: x.amount, amt: x.amount, xp: { ...x.xpGained }, cal: x.calories, steps: stp || undefined });
       let live = s.workoutLog.find(l => l.live === run.id);
       if (!live) { live = { date: w.date, live: run.id, exercises: [], totalCalories: 0 }; s.workoutLog.push(live); }
       const m = live.exercises.find(e => e.id === x.id);
       if (m) {
         m.amount = Math.round((m.amount + x.amount) * 100) / 100;
         m.calories = Math.round((m.calories + x.calories) * 10) / 10;
+        if (x.km) m.km = Math.round(((m.km || 0) + x.km) * 100) / 100;
+        if (x.steps) m.steps = (m.steps || 0) + x.steps;
         Object.entries(x.xpGained).forEach(([bp, v]) => { m.xpGained[bp] = (m.xpGained[bp] || 0) + v; });
       } else live.exercises.push({ ...x, xpGained: { ...x.xpGained } });
       live.totalCalories = Math.round(live.exercises.reduce((a, e) => a + (e.calories || 0), 0));
@@ -338,10 +342,13 @@ const P = (() => {
       const wi = s.workoutLog.findIndex(l => l.live === run.id);
       const ei = wi < 0 ? -1 : s.workoutLog[wi].exercises.findIndex(e => e.id === it.exerciseId);
       if (ei >= 0 && st.xp) {
+        const entry = s.workoutLog[wi].exercises[ei];
         const r = Engine.rollbackExercise(s, wi, ei, { amount: st.amt ?? st.v, calories: st.cal || 0, xpGained: st.xp });
+        if (st.km && entry.km) entry.km = Math.max(0, Math.round((entry.km - st.km) * 100) / 100) || undefined;
+        if (st.steps && entry.steps) entry.steps = Math.max(0, entry.steps - st.steps) || undefined;
         if (r) { out.revertedQuests.push(...r.revertedQuests); out.removedAchievements.push(...r.removedAchievements); }
       }
-      st.done = false; delete st.amt; delete st.xp; delete st.cal;
+      st.done = false; delete st.amt; delete st.xp; delete st.cal; delete st.steps;
     });
     out.revertedQuests.push(...Engine.updateWeeklyQuests(s).reverted);
     Store.save(s);
@@ -398,16 +405,25 @@ const P = (() => {
   // resting = watch total − active, or BMR (so far, for today) when there is no watch total.
   const STEPS_PER_MIN = 100;
   const kcalPerStep = s => (DATA.MET.walk[0] - 1) * 3.5 * Engine.bodyMass(s) / 200 / STEPS_PER_MIN;
+  function workoutSteps(s, x) {
+    const d = ex(s, x.id);
+    if (!d || !(x.amount > 0)) return 0;
+    if (d.dist) return x.amount * DATA.cadence(x.km ? x.km / (x.amount / 60) : d.dist);
+    return d.cadence ? x.amount * d.cadence : 0;
+  }
   function dayEnergy(s, date = Store.today(), draft = null, now = new Date()) {
     const w = draft || (s.daily && s.daily[date]) || {};
     const steps = +w.steps || 0, watch = +w.total || 0, bmr = body(s).bmr;
-    const exercise = Math.round(s.workoutLog.filter(x => x.date === date).reduce((a, x) => a + (x.totalCalories || 0), 0));
-    const stepsKcal = Math.round(steps * kcalPerStep(s)), active = exercise + stepsKcal;
+    const logs = s.workoutLog.filter(x => x.date === date);
+    const exercise = Math.round(logs.reduce((a, x) => a + (x.totalCalories || 0), 0));
+    // The watch also counted the steps of runs and walks logged here: only the rest count as steps
+    const inWorkouts = steps ? Math.min(steps, Math.round(logs.reduce((a, l) => a + l.exercises.reduce((b, x) => b + (x.steps ?? workoutSteps(s, x)), 0), 0))) : 0;
+    const stepsKcal = Math.round((steps - inWorkouts) * kcalPerStep(s)), active = exercise + stepsKcal;
     const isToday = date === Store.today();
     let total = null, resting = null;
     if (watch) { total = Math.max(watch, active); resting = total - active; }
     else if (bmr) { resting = Math.round(bmr * (isToday ? (now.getHours() * 60 + now.getMinutes()) / 1440 : 1)); total = resting + active; }
-    return { date, isToday, steps, exercise, stepsKcal, active, resting, total, bmr, watch: !!watch };
+    return { date, isToday, steps, inWorkouts, exercise, stepsKcal, active, resting, total, bmr, watch: !!watch };
   }
   function setDaily(s, date, steps, total) {
     s.daily = s.daily || {};

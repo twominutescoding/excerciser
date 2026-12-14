@@ -76,7 +76,8 @@
     if (g.total == null) return `<div class="energy-row"><div><span class="big" style="color:var(--plum)">${g.active}</span><small>active kcal</small></div></div>
       <span class="muted" style="font-size:13px">Add height, age and sex in Profile, or the total from your watch, to see the whole day.</span>`;
     const pa = g.total ? Math.min(100, g.active / g.total * 100) : 0;
-    const parts = [g.stepsKcal && `${g.steps.toLocaleString('en-GB')} steps ${g.stepsKcal}`, g.exercise && `exercises ${g.exercise}`].filter(Boolean).join(' · ');
+    const n = v => v.toLocaleString('en-GB');
+    const parts = [g.steps && `${n(g.steps)} steps${g.inWorkouts ? ` (${n(g.inWorkouts)} in workouts)` : ''} ${g.stepsKcal}`, g.exercise && `exercises ${g.exercise}`].filter(Boolean).join(' · ');
     return `<div class="energy-row">
         <div><span class="big">${g.total}</span><small>total kcal</small></div>
         <div><span class="big" style="color:var(--plum)">${g.active}</span><small>active</small></div>
@@ -251,7 +252,7 @@
       return `<div class="setrow ${done ? 'done' : ''}">
         <span class="mono muted">${k + 1}</span>
         <input id="set-${i}-${k}" class="setin" inputmode="decimal" value="${v}" data-prog-set="${i}:${k}" aria-label="Set ${k + 1} ${x.unit}" ${done ? 'readonly title="Untick to change"' : ''}>
-        <span class="muted" style="font-size:13px">${unitShort(x.unit)}${done ? ` <span class="mono" style="color:var(--good)">+${Object.values(st.xp || {}).reduce((a, b) => a + b, 0)} XP</span>` : ''}</span>
+        <span class="muted setunits">${running && x.dist ? `<span class="setkmrow">${unitShort(x.unit)}<input class="setin setkm" inputmode="decimal" placeholder="km" value="${st.km || ''}" data-run-km="${i}:${k}" aria-label="Set ${k + 1} km" ${done ? 'readonly' : ''}>km</span>` : unitShort(x.unit)}${done ? `<span class="mono setmeta">${x.dist && st.km && st.v ? `${P.mmss(Math.round(st.v * 60 / st.km))}/km · ` : ''}<span style="color:var(--good)">+${Object.values(st.xp || {}).reduce((a, b) => a + b, 0)} XP</span></span>` : ''}</span>
         ${running ? `<button class="tick" data-action="set-done" data-set="${i}:${k}" aria-pressed="${!!st.done}" aria-label="Set ${k + 1} done">✓</button>` : ''}
       </div>`;
     }).join('') + `<div class="row" style="gap:6px;margin-top:2px"><button class="btn btn--soft btn--sm" data-action="set-add" data-idx="${i}">+ Set</button>${it.sets.length > 1 ? `<button class="btn btn--line btn--sm" data-action="set-del" data-idx="${i}">− Set</button>` : ''}</div>`;
@@ -442,7 +443,7 @@
         }).join('')}</div></section>
       <section class="sec"><div class="spread"><h2>History</h2><span class="eyebrow">× undoes an entry</span></div>
         ${st.history.map(({ w, i }) => `<div class="day"><div class="spread"><b>${P.fmtDate(w.date)}</b><span class="mono muted">${w.totalCalories} kcal</span></div>
-          <ul>${w.exercises.map((x, xi) => `<li><span>${e(x.name)}</span><span class="mono muted">${x.amount} ${x.unit}</span><button class="x" data-action="rollback" data-w="${i}" data-e="${xi}" aria-label="Roll back ${e(x.name)}">×</button></li>`).join('')}</ul></div>`).join('') || '<span class="muted">No workouts recorded for this period.</span>'}
+          <ul>${w.exercises.map((x, xi) => `<li><span>${e(x.name)}</span><span class="mono muted">${x.amount} ${x.unit}${x.km ? ` · ${x.km} km` : ''}</span><button class="x" data-action="rollback" data-w="${i}" data-e="${xi}" aria-label="Roll back ${e(x.name)}">×</button></li>`).join('')}</ul></div>`).join('') || '<span class="muted">No workouts recorded for this period.</span>'}
       </section>`;
   }
 
@@ -494,7 +495,7 @@
         <div class="spread"><h2>${e(x.name)}</h2><button class="x" data-close aria-label="Close">×</button></div>
         ${m ? `<img class="gif" src="${m.gif}" alt="${e(x.name)} demonstration">` : '<p class="muted">No demonstration for this exercise.</p>'}
         <div class="tiles" style="grid-template-columns:repeat(3,1fr)"><div><span class="eyebrow">Type</span><b>${x.type}</b></div><div><span class="eyebrow">kcal/${unitShort(x.unit).replace(/s$/, '')}</span><span class="big" style="font-size:20px">${fmtKcal(P.kcal(ctx.S, x))}</span></div><div><span class="eyebrow">Best</span><span class="big" style="font-size:20px">${pr ? pr.amount : '—'}</span></div></div>
-        <p class="muted" style="margin:0;font-size:13px">${x.met ? `≈ ${Math.round(P.kcalMin(ctx.S, x))} kcal per minute of work at ${P.body(ctx.S).mass} kg${x.unit === 'reps' ? ` (~${x.sec}s per rep)` : ''}. MET ${x.met}: ${e(x.metLabel)} — Compendium of Physical Activities 2024, code ${x.metCode}.` : `Your own estimate, scaled to ${P.body(ctx.S).mass} kg.`}</p>
+        <p class="muted" style="margin:0;font-size:13px">${x.dist ? `≈ ${Math.round(P.kcalMin(ctx.S, x))} kcal per minute at ${x.dist} km/h and ${P.body(ctx.S).mass} kg. In today's workout you can enter km, minutes or both: the speed sets the MET (ACSM walking/running equations, flat ground) and a missing value uses ${x.dist} km/h.` : x.met ? `≈ ${Math.round(P.kcalMin(ctx.S, x))} kcal per minute of work at ${P.body(ctx.S).mass} kg${x.unit === 'reps' ? ` (~${x.sec}s per rep)` : ''}. MET ${x.met}: ${e(x.metLabel)} — Compendium of Physical Activities 2024, code ${x.metCode}.` : `Your own estimate, scaled to ${P.body(ctx.S).mass} kg.`}</p>
         <div class="panel">${P.musclesSorted(x).map(([k, v]) => `<div class="brow"><span>${P.part(k).name}</span><div class="meter"><i style="width:${v * 100}%;background:var(--plum)"></i></div><span class="mono">${Math.round(v * 100)}%</span></div>`).join('')}</div>
         ${m ? `<h3>How to do it</h3><ol class="steps">${m.steps.map(s => `<li>${e(s)}</li>`).join('')}</ol><p class="credit">Animation © <a href="https://gymvisual.com/" target="_blank" rel="noopener">Gym visual</a></p>` : ''}
         ${todayPanel(ctx, x)}

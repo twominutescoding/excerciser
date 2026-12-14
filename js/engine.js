@@ -48,6 +48,14 @@ const Engine = (() => {
     return ex.calPerUnit * bodyMass(state) / DATA.REF_WEIGHT;
   }
 
+  // Distance exercises: minutes and/or km; the missing one comes from the default speed
+  function resolveDist(ex, min, km) {
+    min = +min || 0; km = +km || 0;
+    if (km && !min) min = Math.round(km / ex.dist * 60 * 10) / 10;
+    const kmh = km && min ? Math.min(25, Math.max(2, km / (min / 60))) : ex.dist;
+    return { min, km: km || null, kmh };
+  }
+
   // ── Process Workout ──
 
   function processWorkout(state, exerciseEntries) {
@@ -63,8 +71,13 @@ const Engine = (() => {
       const exercise = allExercises.find(e => e.id === entry.exerciseId);
       if (!exercise) return;
 
-      const calories = entry.amount * kcalPerUnit(state, exercise);
-      const effort = entry.amount * exercise.calPerUnit;            // XP basis, independent of body mass
+      let amount = entry.amount, perUnit = kcalPerUnit(state, exercise), km = null;
+      if (exercise.dist && entry.km) {
+        const d = resolveDist(exercise, amount, entry.km);
+        amount = d.min; km = d.km; perUnit = DATA.acsmMet(d.kmh) * 3.5 * bodyMass(state) / 200;
+      }
+      const calories = amount * perUnit;
+      const effort = amount * exercise.calPerUnit;            // XP basis, independent of body mass
       totalCalories += calories;
       const exerciseXpMap = {};
 
@@ -83,7 +96,8 @@ const Engine = (() => {
       workoutResult.exercises.push({
         id: exercise.id,
         name: exercise.name,
-        amount: entry.amount,
+        amount,
+        ...(km ? { km } : {}),
         unit: exercise.unit,
         calories: Math.round(calories * 10) / 10,
         xpGained: exerciseXpMap,
@@ -585,6 +599,7 @@ const Engine = (() => {
     checkAchievements,
     achievementStats: _computeStats,
     kcalPerUnit,
+    resolveDist,
     kcalPerMin,
     bodyMass,
     generateWeeklyQuests,

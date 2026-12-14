@@ -240,6 +240,17 @@ const DATA = (() => {
     const [met, code, label] = MET[key];
     Object.assign(x, { met, metCode: code, metLabel: label, sec: x.unit === 'min' ? 60 : sec });
   }));
+
+  // Walking / treadmill / running take minutes and/or km. MET comes from speed with the ACSM
+  // metabolic equations (walking VO2 = 0.1·m/min + 3.5, running VO2 = 0.2·m/min + 3.5, flat);
+  // a missing value uses the default speed. Cadence estimates the watch steps a workout already contains.
+  const RUN_KMH = 7.5;
+  const acsmMet = kmh => { const m = kmh * 1000 / 60; return Math.round((kmh >= RUN_KMH ? 0.2 * m + 3.5 : 0.1 * m + 3.5) / 3.5 * 10) / 10; };
+  const cadence = kmh => (kmh >= RUN_KMH ? 165 : 110);
+  [['walking', 5], ['treadmill', 6], ['running', 9]].forEach(([id, kmh]) => Object.assign(EXERCISES.find(e => e.id === id), {
+    dist: kmh, met: acsmMet(kmh), metCode: 'ACSM', metLabel: `${kmh >= RUN_KMH ? 'running' : 'walking'} at ${kmh} km/h (ACSM equation; add km to use your speed)`,
+  }));
+  EXERCISES.find(e => e.id === 'run_in_place').cadence = 165;
   const REF_WEIGHT = 75;          // kg, used until the profile has a body mass
 
   // ── RPG Constants ──
@@ -419,6 +430,9 @@ const DATA = (() => {
     READY_PROGRAMS,
     REF_WEIGHT,
     MET,
+    RUN_KMH,
+    acsmMet,
+    cadence,
     ACHIEVEMENTS,
   };
 })();

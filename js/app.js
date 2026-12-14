@@ -414,6 +414,13 @@ const App = (() => {
       if (t.id === 'watch-date' && t.value && t.value <= Store.today()) V.openWatch(ctx, t.value);
       if (t.id === 'pick-search') { ctx.pick.query = t.value; V.renderPickList(ctx); }
       if (t.id === 'prog-name') { const p = _prog(ctx.prog.id); if (p) { p.name = t.value.slice(0, 40) || 'Untitled'; Store.save(ctx.S); } }
+      if (t.dataset.runKm) {
+        const [i, k] = t.dataset.runKm.split(':').map(Number), st = _target().items[i].sets[k];
+        if (st.done) return;
+        const km = Math.max(0, parseFloat(t.value.replace(',', '.')) || 0);
+        if (km) st.km = Math.round(km * 100) / 100; else delete st.km;
+        Store.save(ctx.S);
+      }
       if (t.dataset.progSet) {
         const [i, k] = t.dataset.progSet.split(':').map(Number);
         const v = Math.max(0, parseFloat(t.value) || 0);
