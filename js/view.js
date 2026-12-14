@@ -36,19 +36,23 @@
     ['calves', 'M-28 256 C-33 266 -32 281 -27 293 C-24 297 -20 297 -18 291 C-15 281 -14 267 -17 257 C-20 253 -25 253 -28 256 Z'],
   ];
 
+  // One figure centred at x = c; muscle(id, i) returns the extra attributes + inner markup for each muscle path
+  const sides = c => [`translate(${c} 0)`, `translate(${c} 0) scale(-1 1)`];
+  const figure = (list, c, muscle) => `<ellipse class="n" cx="${c}" cy="25" rx="13" ry="16"/>`
+    + sides(c).map(t => `<path class="n" d="${OUTLINE}" transform="${t}"/>`).join('')
+    + list.flatMap(([id, d], i) => { const [attrs, inner = ''] = muscle(id, i); return sides(c).map(t => `<path ${attrs} d="${d}" transform="${t}">${inner}</path>`); }).join('');
+
   function bodyMap(ctx, opts = {}) {
     const ps = Object.fromEntries(P.parts(ctx.S).map(p => [p.id, p]));
     const hit = P.todayStats(ctx.S).muscles;
-    const sides = c => [`translate(${c} 0)`, `translate(${c} 0) scale(-1 1)`];
-    const figure = (list, c) => `<ellipse class="n" cx="${c}" cy="25" rx="13" ry="16"/>`
-      + sides(c).map(t => `<path class="n" d="${OUTLINE}" transform="${t}"/>`).join('')
-      + list.flatMap(([id, d]) => {
-        const p = ps[id];
-        const cls = ['m', p.willDecay ? 'risk' : '', hit[id] > 0 ? 'hit' : '', ctx.focusPart === id ? 'sel' : ''].join(' ');
-        return sides(c).map(t => `<path class="${cls}" style="fill:${heat(p.value)}" d="${d}" transform="${t}" data-action="part" data-part="${id}"><title>${p.name} · Lv ${p.level}</title></path>`);
-      }).join('');
+    const muscle = id => {
+      const p = ps[id];
+      const cls = ['m', p.willDecay ? 'risk' : '', hit[id] > 0 ? 'hit' : '', ctx.focusPart === id ? 'sel' : ''].join(' ');
+      return [`class="${cls}" style="fill:${heat(p.value)}" data-action="part" data-part="${id}"`, `<title>${p.name} · Lv ${p.level}</title>`];
+    };
+    const bodyFigure = (list, c) => figure(list, c, muscle);
     return `<svg viewBox="0 0 300 336" role="img" aria-label="Body map coloured by muscle level">
-      ${figure(FRONT, 75)}${figure(BACK, 225)}
+      ${bodyFigure(FRONT, 75)}${bodyFigure(BACK, 225)}
       <text class="map-cap" x="75" y="334" text-anchor="middle">FRONT</text><text class="map-cap" x="225" y="334" text-anchor="middle">BACK</text>
     </svg>`;
   }
@@ -412,7 +416,7 @@
       $('screen-app').hidden = name !== 'app';
       $('screen-loading').hidden = name !== 'loading';
       $('tabbar').hidden = name !== 'app';
-      if (name === 'login') $('login-figure').innerHTML = `<g transform="translate(0,0) scale(.36)">${neutral(75, true)}${FRONT.map(([, f], i) => f(75).replace(/^<(\w+)/, `<$1 style="fill:color-mix(in srgb, var(--hot) ${(i * 13) % 100}%, var(--cool))"`)).join('')}${neutral(225, false)}${BACK.map(([, f], i) => f(225).replace(/^<(\w+)/, `<$1 style="fill:color-mix(in srgb, var(--hot) ${(i * 29) % 100}%, var(--cool))"`)).join('')}</g>`;
+      if (name === 'login') $('login-figure').innerHTML = `<g transform="scale(.36)">${figure(FRONT, 75, (id, i) => [`style="fill:color-mix(in srgb, var(--hot) ${(i * 13) % 100}%, var(--cool))"`])}${figure(BACK, 225, (id, i) => [`style="fill:color-mix(in srgb, var(--hot) ${(i * 29) % 100}%, var(--cool))"`])}</g>`;
     },
     render(ctx) {
       top(ctx);
