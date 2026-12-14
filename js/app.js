@@ -372,7 +372,7 @@ const App = (() => {
     'watch-day'(b) { V.openWatch(ctx, b.dataset.date); },
     'watch-save'() {
       const v = id => document.getElementById(id).value;
-      const dxp = P.setDaily(ctx.S, ctx.watchDate, v('watch-steps'), v('watch-total'));
+      const dxp = P.setDaily(ctx.S, ctx.watchDate, v('watch-steps'), v('watch-total'), v('watch-im'));
       _closeSheet(); _saveRerender(); P.toast(`Saved ${ctx.watchDate === Store.today() ? 'today' : P.fmtDate(ctx.watchDate)}${dxp ? ` · ${dxp > 0 ? '+' : ''}${dxp} cardio XP from steps` : ''}`);
     },
     'watch-clear'() { P.setDaily(ctx.S, ctx.watchDate, 0, 0); _closeSheet(); _saveRerender(); P.toast('Day cleared', 'info'); },

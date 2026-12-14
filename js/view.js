@@ -88,6 +88,23 @@
       <span class="meter energy-bar"><i style="width:${pa}%;background:var(--plum)"></i><i style="width:${100 - pa}%;background:var(--line)"></i></span>
       <span class="muted" style="font-size:13px">${parts || 'No steps or exercises yet'}${g.watch ? ' · total from watch' : g.isToday ? ` · resting so far (BMR ${g.bmr}/day)` : ' · resting = BMR'}</span>`;
   }
+  // ── Heart: its own segment. Cardio level (XP) + cardio minutes over the last 7 days vs WHO 150 ──
+  function heartPanel(S) {
+    const p = P.parts(S).find(x => x.heart), wk = P.cardioWeek(S), pct = Math.min(100, wk.total / wk.target * 100);
+    const max = Math.max(30, ...wk.days.map(d => d.min));
+    return `<div class="panel heart">
+      <div class="spread"><span class="eyebrow">Heart</span><span class="mono muted">last 7 days</span></div>
+      <div class="heart-row">
+        <button class="heart-lv" data-action="part" data-part="cardio" aria-label="Cardio level ${p.level}"><svg viewBox="-18 -4 36 34"><path d="M0 6C-3-2-16-2-16 8c0 8 10 14 16 20 6-6 16-12 16-20 0-10-13-10-16-2Z" fill="${heat(p.value)}" stroke="${p.willDecay ? 'var(--decay)' : 'none'}" stroke-width="2" stroke-dasharray="${p.willDecay ? '3 2' : ''}"/></svg>
+          <span><b>Cardio Lv ${p.level}</b><small class="muted">${p.into}/${p.needed} XP</small></span></button>
+        <div class="heart-min"><span><span class="big">${wk.total}</span> <span class="muted">/ ${wk.target} min</span></span>
+          <span class="meter"><i style="width:${pct}%;background:var(--bad)"></i></span>
+          <span class="heart-days">${wk.days.map(d => `<i title="${P.fmtDate(d.date)}: ${d.min} min${d.watch ? ' (watch)' : ''}" style="height:${Math.max(2, d.min / max * 100)}%;${d.watch ? 'background:var(--plum)' : ''}"></i>`).join('')}</span></div>
+      </div>
+      <span class="muted" style="font-size:12px">Cardio minutes: cardio and HIIT time, vigorous minutes count double (WHO: 150 a week). They make up 40% of Form.</span>
+    </div>`;
+  }
+
   function energyPanel(S) {
     return `<div class="panel energy">
       <div class="spread"><span class="eyebrow">Burned today</span><button class="btn btn--soft" data-action="watch-open" style="padding:6px 12px">Watch data</button></div>
@@ -107,6 +124,7 @@
           <span><span class="eyebrow" style="color:var(--plum)">Today's workout</span><b>${ts.done}/${ts.all} sets · +${ts.xp} XP</b></span>
           <span class="meter"><i style="width:${ts.done / ts.all * 100}%;background:var(--plum)"></i></span><span class="mono">Open →</span></button>` : ''}
         ${energyPanel(S)}
+        ${heartPanel(S)}
         ${P.body(S).weight ? '' : `<button class="panel nudge" data-action="profile-open"><b>Set your weight for real calories</b><span class="muted">Calories are estimated for ${DATA.REF_WEIGHT} kg until you add yours in Profile.</span></button>`}
         <div class="panel map">${bodyMap(ctx)}
           <div class="legend" style="margin-top:8px"><span>Lv 0</span><span class="ramp"></span><span>Lv 10</span><span class="dash" style="margin-left:8px"></span><span>${risk} fading</span><span class="hitkey" style="margin-left:8px"></span><span>trained today</span></div>
@@ -116,7 +134,7 @@
 
       <section class="sec">
         <div class="spread"><h2>All muscles</h2><span class="eyebrow">Striped = lost tomorrow</span></div>
-        <div class="panel plist">${ps.map(p => `
+        <div class="panel plist">${ps.filter(p => !p.heart).map(p => `
           <button class="prow" data-action="part" data-part="${p.id}" title="${p.willDecay ? `Minimum ${p.minXp} XP today to prevent decay tomorrow` : ''}">
             <span><span class="dot" style="background:${heat(p.value)}"></span>${p.name}</span>
             <span class="lv">${p.level}</span>
@@ -362,7 +380,7 @@
             <label>kcal / unit (${DATA.REF_WEIGHT} kg)<input id="ce-cal" class="field" type="number" step="0.1" min="0" value="0.5"></label>
           </div>
           <label>Muscles worked</label>
-          <div class="row">${DATA.BODY_PARTS.map(p => `<button class="btn btn--sm ${w.has(p.id) ? 'btn--plum' : 'btn--line'}" data-action="ce-muscle" data-id="${p.id}" ${pressed(w.has(p.id))}>${p.name}</button>`).join('')}</div>
+          <div class="row">${DATA.BODY_PARTS.filter(p => !p.heart).map(p => `<button class="btn btn--sm ${w.has(p.id) ? 'btn--plum' : 'btn--line'}" data-action="ce-muscle" data-id="${p.id}" ${pressed(w.has(p.id))}>${p.name}</button>`).join('')}</div>
           ${w.size ? `<div class="spread"><span class="muted" style="font-size:13px">XP split, normalised on save</span><button class="btn btn--soft btn--sm" data-action="ce-even">Even</button></div>
             ${[...w.entries()].map(([id, v]) => `<div class="wrow"><span>${P.part(id).name}</span><input type="range" id="w-${id}" min="0" max="100" value="${v}" data-weight="${id}"><span class="mono" data-weight-pct="${id}">${Math.round(v / total * 100)}%</span></div>`).join('')}` : ''}
           <div class="row"><button class="btn btn--plum" data-action="ce-save">Save exercise</button><button class="btn btn--line" data-action="ce-cancel">Cancel</button></div>
@@ -567,10 +585,11 @@
             <label>Steps<input id="watch-steps" class="field" type="number" inputmode="numeric" min="0" max="100000" step="1" value="${w.steps || ''}"></label>
             <label>Total kcal (watch)<input id="watch-total" class="field" type="number" inputmode="numeric" min="0" max="10000" step="1" value="${w.total || ''}"></label>
           </div>
+          <label>Intensity minutes (watch)<input id="watch-im" class="field" type="number" inputmode="numeric" min="0" max="1440" step="1" value="${w.im || ''}" placeholder="optional · replaces the app's cardio minutes"></label>
         </div>
         <div class="panel energy" id="watch-preview">${energyCard(P.dayEnergy(S, d))}</div>
         <p class="muted" style="font-size:13px;margin:0">Watch values have priority. Active = steps (walking above rest, ${DATA.MET.walk[0]} MET at 100 steps/min) + exercises logged here. Resting = watch total − active.</p>
-        <div class="watch-btns">${w.steps || w.total ? '<button class="btn" data-action="watch-clear">Clear day</button>' : ''}<button class="btn btn--plum" data-action="watch-save">Save</button></div>`;
+        <div class="watch-btns">${w.steps || w.total || w.im ? '<button class="btn" data-action="watch-clear">Clear day</button>' : ''}<button class="btn btn--plum" data-action="watch-save">Save</button></div>`;
       $('sheet').hidden = false;
     },
     renderWatchPreview(ctx, draft) { const b = $('watch-preview'); if (b) b.innerHTML = energyCard(P.dayEnergy(ctx.S, ctx.watchDate, draft)); },

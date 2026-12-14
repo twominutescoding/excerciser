@@ -340,3 +340,14 @@ body.coaching .tabbar, body.coaching .rest { display: none; }
 .logset { font: 500 12px var(--mono); padding: 3px 8px; background: var(--bg); }
 .logset b { color: var(--bad); font-family: var(--body); }
 .daydel { padding: 4px 10px; font-size: 12px; color: var(--bad); }
+/* Heart panel */
+.heart { display: grid; gap: 10px; }
+.heart-row { display: grid; grid-template-columns: auto 1fr; gap: 14px; align-items: center; }
+.heart-lv { display: grid; justify-items: center; gap: 2px; border: 0; background: none; padding: 0; font: inherit; color: inherit; text-align: center; }
+.heart-lv svg { width: 64px; height: 60px; }
+.heart-lv span { display: grid; }
+.heart-lv small { font-size: 11px; }
+.heart-min { display: grid; gap: 6px; }
+.heart-min .big { font: 800 26px/1.1 var(--display); }
+.heart-days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; height: 34px; align-items: end; }
+.heart-days i { display: block; background: var(--bad); border-radius: 3px; opacity: .75; }

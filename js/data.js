@@ -13,10 +13,11 @@ const DATA = (() => {
     { id: 'hamstrings',name: 'Hamstrings',  icon: '🦿' },
     { id: 'glutes',    name: 'Glutes',      icon: '🍑' },
     { id: 'calves',    name: 'Calves',      icon: '🏃' },
-    { id: 'cardio',    name: 'Cardio',      icon: '❤️' },   // the heart: levels on top of the muscles
+    { id: 'cardio',    name: 'Cardio',      icon: '❤️', heart: true },   // the heart: its own segment, not a muscle
   ];
 
   const BODY_PART_IDS = BODY_PARTS.map(bp => bp.id);
+  const MUSCLE_IDS = BODY_PARTS.filter(bp => !bp.heart).map(bp => bp.id);   // overall level, radar, muscle quests
 
   // ── Exercises ──
   // type: 'bodyweight' | 'cardio' | 'weights'
@@ -276,6 +277,10 @@ const DATA = (() => {
   const HEALTH_RECOVERY_PER_DAY = 5;
   const FORM_WINDOW_DAYS = 7;
   const FORM_TARGET_WORKOUTS = 5;
+  // Form = 60% training days (5 in 7) + 40% cardio minutes (WHO: 150 min a week; vigorous minutes count double)
+  const FORM_CARDIO_SHARE = 0.4;
+  const CARDIO_WEEK_TARGET = 150;
+  const VIGOROUS_MET = 6;
 
   // XP formula multiplier
   const XP_MULTIPLIER = 10;
@@ -303,7 +308,7 @@ const DATA = (() => {
     { id: 'w_reps',    name: 'Rep Mountain',  stat: 'totalReps',  target: 1500, xpReward: 300, desc: t => `${t} reps of anything this week` },
     { id: 'w_kcal',    name: 'Furnace Week',  stat: 'calories',   target: 2000, xpReward: 300, desc: t => `Burn ${t} kcal this week` },
     { id: 'w_days',    name: 'Five-Day Week', stat: 'activeDays', target: 5,    xpReward: 300, desc: t => `Train on ${t} different days` },
-    { id: 'w_cardio',  name: 'Cardio Week',   stat: 'cardioMin',  target: 90,   xpReward: 250, desc: t => `${t} minutes of cardio` },
+    { id: 'w_cardio',  name: 'Cardio Week',   stat: 'cardioMin',  target: 150,  xpReward: 300, desc: t => `${t} cardio minutes (vigorous count double)` },
     { id: 'w_pushups', name: 'Push-up Week',  stat: 'pushups',    target: 300,  xpReward: 250, desc: t => `${t} push-ups (any variant)` },
     { id: 'w_squats',  name: 'Squat Week',    stat: 'squats',     target: 400,  xpReward: 250, desc: t => `${t} squats (any variant)` },
     { id: 'w_core',    name: 'Core Week',     stat: 'abReps',     target: 400,  xpReward: 250, desc: t => `${t} crunches & sit-ups` },
@@ -426,6 +431,10 @@ const DATA = (() => {
   return {
     BODY_PARTS,
     BODY_PART_IDS,
+    MUSCLE_IDS,
+    FORM_CARDIO_SHARE,
+    CARDIO_WEEK_TARGET,
+    VIGOROUS_MET,
     EXERCISES,
     XP_BASE,
     XP_GROWTH,

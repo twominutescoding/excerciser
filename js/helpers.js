@@ -86,7 +86,7 @@ const P = (() => {
     const cutoff = addDays(Store.today(), -days);
     const logs = s.workoutLog.filter(w => w.date >= cutoff);
     const calories = Math.round(logs.reduce((a, w) => a + (w.totalCalories || 0), 0));
-    const bpXp = Object.fromEntries(DATA.BODY_PART_IDS.map(id => [id, 0]));
+    const bpXp = Object.fromEntries(DATA.MUSCLE_IDS.map(id => [id, 0]));
     const exMap = {};
     logs.forEach(w => w.exercises.forEach(e => {
       Object.entries(e.xpGained || {}).forEach(([k, v]) => { if (k in bpXp) bpXp[k] += v; });
@@ -97,7 +97,7 @@ const P = (() => {
     return {
       workouts: logs.length, calories, avg: logs.length ? Math.round(calories / logs.length) : 0,
       quests: s.questsCompleted || 0,
-      bodyParts: DATA.BODY_PARTS.map(bp => ({ ...bp, xp: bpXp[bp.id] })),
+      bodyParts: DATA.BODY_PARTS.filter(bp => !bp.heart).map(bp => ({ ...bp, xp: bpXp[bp.id] })),
       maxBpXp: Math.max(1, ...Object.values(bpXp)),
       exercises: Object.values(exMap).sort((a, b) => b.cal - a.cal),
       history,
@@ -165,8 +165,8 @@ const P = (() => {
     const result = Engine.processWorkout(s, entries);
     const completed = Engine.updateQuestProgress(s, result);
     completed.forEach(q => {
-      const bonus = Math.round(q.xpReward / DATA.BODY_PART_IDS.length);
-      DATA.BODY_PART_IDS.forEach(id => { s.bodyParts[id].xp += bonus; });
+      const bonus = Math.round(q.xpReward / DATA.MUSCLE_IDS.length);
+      DATA.MUSCLE_IDS.forEach(id => { s.bodyParts[id].xp += bonus; });
     });
     completed.push(...Engine.updateWeeklyQuests(s).completed);
     const unlocked = Engine.checkAchievements(s);
@@ -201,6 +201,7 @@ const P = (() => {
     if (total <= 0) return { ok: false, msg: 'Set a weight > 0 for at least one muscle' };
     const muscles = {};
     weights.forEach((w, id) => { muscles[id] = Math.round((w / total) * 100) / 100; });
+    if (type === 'cardio') muscles.cardio = 0.4;   // custom cardio trains the heart like the built-in ones
     Store.addCustomExercise(s, { id: 'custom_' + Date.now(), name, type, unit, calPerUnit: parseFloat(calPerUnit) || 0.5, muscles, custom: true });
     return { ok: true, msg: `Exercise "${name}" added!` };
   }
@@ -313,8 +314,8 @@ const P = (() => {
 
     const completed = Engine.updateQuestProgress(s, { exercises: gained });
     completed.forEach(q => {
-      const bonus = Math.round(q.xpReward / DATA.BODY_PART_IDS.length);
-      DATA.BODY_PART_IDS.forEach(id => { s.bodyParts[id].xp += bonus; });
+      const bonus = Math.round(q.xpReward / DATA.MUSCLE_IDS.length);
+      DATA.MUSCLE_IDS.forEach(id => { s.bodyParts[id].xp += bonus; });
     });
     completed.push(...Engine.updateWeeklyQuests(s).completed);
     run.programIds.forEach(pid => { const p = (s.programs || []).find(x => x.id === pid); if (p) p.lastDone = run.date; });
@@ -482,13 +483,14 @@ const P = (() => {
     return Math.round(net / STEPS_PER_MIN * walk.calPerUnit * DATA.STEP_CARDIO * DATA.XP_MULTIPLIER);
   }
   // Saves a day's watch data; returns the change in cardio XP
-  function setDaily(s, date, steps, total) {
+  function setDaily(s, date, steps, total, im) {
     s.daily = s.daily || {};
     const prev = (s.daily[date] && s.daily[date].cardioXp) || 0;
     const v = { steps: Math.max(0, Math.round(+steps || 0)), total: Math.max(0, Math.round(+total || 0)) };
+    if (+im > 0) v.im = Math.round(+im);
     const xp = v.steps ? stepsCardioXp(s, date, v.steps) : 0;
     if (xp) v.cardioXp = xp;
-    if (v.steps || v.total) s.daily[date] = v; else delete s.daily[date];
+    if (v.steps || v.total || v.im) s.daily[date] = v; else delete s.daily[date];
     const bp = s.bodyParts.cardio;
     if (bp) {
       bp.xp = Math.max(0, bp.xp + xp - prev);
@@ -535,7 +537,7 @@ const P = (() => {
 
   // ── Radar chart as SVG string, styled by CSS classes ──
   function radarSVG(s, { size = 320, pad = 46, maxLevel = 10, rings = [0.2, 0.5, 0.8, 1], shape = 'polygon' } = {}) {
-    const ps = parts(s);
+    const ps = parts(s).filter(p => !p.heart);
     const n = ps.length, c = size / 2, R = c - pad, a0 = -Math.PI / 2, step = (2 * Math.PI) / n;
     const pt = (i, r) => [c + r * Math.cos(a0 + i * step), c + r * Math.sin(a0 + i * step)].map(v => v.toFixed(1)).join(',');
     let g = '';
@@ -607,7 +609,7 @@ const P = (() => {
     weekly: s => Engine.weeklyQuests(s),
     deleteCustom: (s, id) => Store.deleteCustomExercise(s, id),
     defaultSets, splitAmount, sumSets, programStats, migratePrograms, program, ready, body, dayEnergy, setDaily, dailyDates, migrateCardio,
-    kcal: (s, x) => Engine.kcalPerUnit(s, x), kcalMin: (s, x) => Engine.kcalPerMin(s, x),
+    kcal: (s, x) => Engine.kcalPerUnit(s, x), cardioWeek: s => Engine.cardioWeek(s), kcalMin: (s, x) => Engine.kcalPerMin(s, x),
     ensureToday, addToToday, addProgramToToday, logSets, unlogSets, forgetLogged, todayStats,
     radarSVG, toast, confirmDialog, timer, mmss, fmtDate, unitLabel, starterPrograms,
   };

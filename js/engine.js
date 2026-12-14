@@ -33,7 +33,7 @@ const Engine = (() => {
   }
 
   function overallLevel(state) {
-    const levels = DATA.BODY_PART_IDS.map(id => levelFromXp(state.bodyParts[id]?.xp || 0));
+    const levels = DATA.MUSCLE_IDS.map(id => levelFromXp(state.bodyParts[id]?.xp || 0));
     const sum = levels.reduce((a, b) => a + b, 0);
     return Math.floor(sum / levels.length);
   }
@@ -321,7 +321,34 @@ const Engine = (() => {
 
     // Count unique days
     const uniqueDays = new Set(recentWorkouts.map(w => w.date)).size;
-    return Math.min(100, Math.round((uniqueDays / DATA.FORM_TARGET_WORKOUTS) * 100));
+    const days = Math.min(1, uniqueDays / DATA.FORM_TARGET_WORKOUTS);
+    const cardio = Math.min(1, cardioWeek(state).total / DATA.CARDIO_WEEK_TARGET);
+    return Math.round(100 * ((1 - DATA.FORM_CARDIO_SHARE) * days + DATA.FORM_CARDIO_SHARE * cardio));
+  }
+
+  // ── Cardio minutes (like a watch's intensity minutes) ──
+  // Time on moves that train the heart (muscles.cardio > 0); vigorous ones (MET ≥ 6, or speed for runs) count double.
+  function cardioMinutes(ex, entry) {
+    if (!ex || !ex.muscles || !ex.muscles.cardio || !(entry.amount > 0)) return 0;
+    const min = ex.unit === 'min' ? entry.amount : entry.amount * (ex.sec || 3) / 60;
+    let met = ex.met || 0;
+    if (ex.dist && entry.km) met = DATA.acsmMet(Math.min(25, Math.max(2, entry.km / (entry.amount / 60))));
+    return min * (met >= DATA.VIGOROUS_MET ? 2 : 1);
+  }
+  // A day's cardio minutes: the watch's intensity minutes when entered, otherwise the workouts logged here
+  function cardioDay(state, date) {
+    const w = state.daily && state.daily[date];
+    if (w && w.im > 0) return { min: w.im, watch: true };
+    const all = [...DATA.EXERCISES, ...(state.customExercises || [])];
+    const min = state.workoutLog.filter(l => l.date === date)
+      .reduce((a, l) => a + l.exercises.reduce((b, x) => b + cardioMinutes(all.find(e => e.id === x.id), x), 0), 0);
+    return { min: Math.round(min), watch: false };
+  }
+  // Last 7 days, oldest first
+  function cardioWeek(state) {
+    const days = [];
+    for (let i = 6; i >= 0; i--) { const date = _addDays(Store.today(), -i); days.push({ date, ...cardioDay(state, date) }); }
+    return { days, total: days.reduce((a, d) => a + d.min, 0), target: DATA.CARDIO_WEEK_TARGET };
   }
 
   // ── Quests ──
@@ -335,7 +362,7 @@ const Engine = (() => {
 
     const seed = _dateToSeed(today);
     const xp = t => state.bodyParts[t.bodyPartId]?.xp || 0;
-    const weakest = DATA.QUEST_TEMPLATES
+    const weakest = DATA.QUEST_TEMPLATES.filter(t => DATA.MUSCLE_IDS.includes(t.bodyPartId))
       .map((t, i) => ({ t, r: _seededRandom(seed + i) }))
       .sort((a, b) => (xp(a.t) - xp(b.t)) || (a.r - b.r))
       .map(x => x.t);
@@ -362,7 +389,7 @@ const Engine = (() => {
     if (state.weekly && state.weekly.week === week) return state.weekly;
     const seed = _dateToSeed(week);
     const xp = id => state.bodyParts[id]?.xp || 0;
-    const weakest = DATA.BODY_PART_IDS
+    const weakest = DATA.MUSCLE_IDS
       .map((id, i) => ({ id, r: _seededRandom(seed + i) }))
       .sort((a, b) => (xp(a.id) - xp(b.id)) || (a.r - b.r))[0].id;
     const rest = DATA.WEEKLY_QUEST_TEMPLATES.filter(t => t.id !== 'w_weak')
@@ -414,8 +441,8 @@ const Engine = (() => {
       if (!item.completed && q.progress >= q.target) {
         item.completed = true;
         state.questsCompleted = (state.questsCompleted || 0) + 1;
-        const bonus = Math.round(q.xpReward / DATA.BODY_PART_IDS.length);
-        DATA.BODY_PART_IDS.forEach(id => { state.bodyParts[id].xp += bonus; });
+        const bonus = Math.round(q.xpReward / DATA.MUSCLE_IDS.length);
+        DATA.MUSCLE_IDS.forEach(id => { state.bodyParts[id].xp += bonus; });
         completed.push(q);
       } else if (item.completed && q.progress < q.target) {
         item.completed = false;
@@ -482,8 +509,8 @@ const Engine = (() => {
       calories: 0, bestDayCal: 0,
       quests: state.questsCompleted || 0,
       overall: overallLevel(state),
-      maxLevel: Math.max(0, ...levels),
-      minLevel: Math.min(...levels),
+      maxLevel: Math.max(0, ...levels.filter((_, i) => DATA.MUSCLE_IDS.includes(DATA.BODY_PART_IDS[i]))),
+      minLevel: Math.min(...levels.filter((_, i) => DATA.MUSCLE_IDS.includes(DATA.BODY_PART_IDS[i]))),
       health: state.health,
       form: computeForm(state),
       programs: (state.programs || []).length,
@@ -512,7 +539,7 @@ const Engine = (() => {
         if (reps) st.totalReps += amt;
         if (reps && def.type === 'weights') st.weightReps += amt;
         if (reps && def.type === 'bodyweight') st.bwReps += amt;
-        if (def.type === 'cardio' && x.unit === 'min') st.cardioMin += amt;
+        st.cardioMin += cardioMinutes(byId[id], x);
         if (id.includes('pushup')) st.pushups += amt;
         if (id.includes('squat')) st.squats += amt;
         if (id.includes('lunge')) st.lunges += amt;
@@ -530,7 +557,8 @@ const Engine = (() => {
       st.bestDayMuscles = Math.max(st.bestDayMuscles, d.muscles.size);
     });
     st.activeDays = Object.keys(days).length;
-    st.musclesHit = DATA.BODY_PART_IDS.filter(id => st['xp_' + id] > 0).length;
+    st.cardioMin = Math.round(st.cardioMin);
+    st.musclesHit = DATA.MUSCLE_IDS.filter(id => st['xp_' + id] > 0).length;
     st.distinctEx = Object.keys(st.exerciseTotals).length;
     return st;
   }
@@ -600,6 +628,8 @@ const Engine = (() => {
     achievementStats: _computeStats,
     kcalPerUnit,
     resolveDist,
+    cardioMinutes,
+    cardioWeek,
     kcalPerMin,
     bodyMass,
     generateWeeklyQuests,
