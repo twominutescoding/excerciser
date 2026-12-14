@@ -186,6 +186,7 @@
         ${ts.all ? `<span class="mono muted">${ts.done}/${ts.all} sets</span>` : ''}</div>
       ${ts.all ? `<div class="meter"><i style="width:${ts.done / ts.all * 100}%;background:var(--plum)"></i></div>` : ''}
       <span class="muted" style="font-size:13px">${ts.all ? 'Every ✓ logs that set straight away: XP, quests and the body map update as you go. Untick to undo.' : 'Nothing planned yet. Add a program below, pick exercises, or tap a muscle on the body map and choose “Train this”.'}</span>
+      ${ts.all > ts.done ? `<button class="btn btn--plum coach-go" data-action="coach-open">▶ Start guided workout<small>timer, rests and cues for the ${ts.all - ts.done} sets left</small></button>` : ''}
       ${muscleChips(ts)}
       <div class="list">${run.items.map((it, i) => {
         const x = P.ex(S, it.exerciseId);
@@ -229,7 +230,7 @@
         ${p.ready ? '' : `<button class="x" data-action="prog-edit" data-id="${p.id}" aria-label="Edit ${e(p.name)}" title="Edit">✎</button>`}</div>
       <div class="strip">${p.items.slice(0, 6).map(it => { const x = P.ex(S, it.exerciseId); return x ? pic(x) : ''; }).join('')}${p.items.length > 6 ? `<span class="more">+${p.items.length - 6}</span>` : ''}</div>
       ${st.trains.length ? `<span class="muted" style="font-size:13px">Trains ${st.trains.map(f => f.fading ? `<span class="warn">${f.name}</span>` : f.name).join(', ')}</span>` : ''}
-      <div class="row"><button class="btn ${added ? 'btn--soft' : 'btn--plum'}" style="flex:1" data-action="prog-add" data-id="${p.id}">${added ? 'In today ✓ · add again' : 'Add to today'}</button>
+      <div class="row"><button class="btn btn--plum" data-action="coach-open" data-id="${p.id}" title="Add to today (if needed) and start the guided workout">▶ Start</button><button class="btn ${added ? 'btn--soft' : 'btn--line'}" style="flex:1" data-action="prog-add" data-id="${p.id}">${added ? 'In today ✓ · add again' : 'Add to today'}</button>
         ${p.ready ? `<button class="btn btn--line" data-action="prog-dup" data-id="${p.id}" title="Copy to my programs to change it">Copy</button>` : `<button class="btn btn--line" data-action="prog-edit" data-id="${p.id}">Edit</button>`}</div>
     </article>`;
   }
@@ -252,7 +253,7 @@
       return `<div class="setrow ${done ? 'done' : ''}">
         <span class="mono muted">${k + 1}</span>
         <input id="set-${i}-${k}" class="setin" inputmode="decimal" value="${v}" data-prog-set="${i}:${k}" aria-label="Set ${k + 1} ${x.unit}" ${done ? 'readonly title="Untick to change"' : ''}>
-        <span class="muted setunits">${running && x.dist ? `<span class="setkmrow">${unitShort(x.unit)}<input class="setin setkm" inputmode="decimal" placeholder="km" value="${st.km || ''}" data-run-km="${i}:${k}" aria-label="Set ${k + 1} km" ${done ? 'readonly' : ''}>km</span>` : unitShort(x.unit)}${done ? `<span class="mono setmeta">${x.dist && st.km && st.v ? `${P.mmss(Math.round(st.v * 60 / st.km))}/km · ` : ''}<span style="color:var(--good)">+${Object.values(st.xp || {}).reduce((a, b) => a + b, 0)} XP</span></span>` : ''}</span>
+        <span class="muted setunits">${running && x.dist ? `<span class="setkmrow">${unitShort(x.unit)}<input class="setin setkm" inputmode="decimal" placeholder="km" value="${st.km || ''}" data-run-km="${i}:${k}" aria-label="Set ${k + 1} km" ${done ? 'readonly' : ''}>km</span>` : unitShort(x.unit)}${done ? `<span class="mono setmeta">${st.time ? `⏱ ${P.mmss(st.time)} · ` : ''}${x.dist && st.km && st.v ? `${P.mmss(Math.round(st.v * 60 / st.km))}/km · ` : ''}<span style="color:var(--good)">+${Object.values(st.xp || {}).reduce((a, b) => a + b, 0)} XP</span></span>` : ''}</span>
         ${running ? `<button class="tick" data-action="set-done" data-set="${i}:${k}" aria-pressed="${!!st.done}" aria-label="Set ${k + 1} done">✓</button>` : ''}
       </div>`;
     }).join('') + `<div class="row" style="gap:6px;margin-top:2px"><button class="btn btn--soft btn--sm" data-action="set-add" data-idx="${i}">+ Set</button>${it.sets.length > 1 ? `<button class="btn btn--line btn--sm" data-action="set-del" data-idx="${i}">− Set</button>` : ''}</div>`;

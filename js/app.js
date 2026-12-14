@@ -322,6 +322,18 @@ const App = (() => {
       ctx.prog = { mode: 'edit', id: copy.id };
       _saveRerender();
     },
+    'coach-open'(b) {
+      const p = b.dataset.id && _prog(b.dataset.id);
+      if (p) {
+        if (!p.items.length) return P.toast('Add exercises to this program first', 'info');
+        const run = P.ensureToday(ctx.S);
+        if (!run.programIds.includes(p.id) || !run.items.some(it => it.sets.some(st => !st.done))) P.addProgramToToday(ctx.S, p);
+        ctx.prog = { mode: 'list', id: null };
+        Store.save(ctx.S);
+        _go('today');
+      }
+      Coach.open(ctx.S);
+    },
     'prog-add'(b) {
       const p = _prog(b.dataset.id);
       if (!p.items.length) return P.toast('Add exercises to this program first', 'info');

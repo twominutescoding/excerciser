@@ -348,7 +348,7 @@ const P = (() => {
         if (st.steps && entry.steps) entry.steps = Math.max(0, entry.steps - st.steps) || undefined;
         if (r) { out.revertedQuests.push(...r.revertedQuests); out.removedAchievements.push(...r.removedAchievements); }
       }
-      st.done = false; delete st.amt; delete st.xp; delete st.cal; delete st.steps;
+      st.done = false; delete st.amt; delete st.xp; delete st.cal; delete st.steps; delete st.time;
     });
     out.revertedQuests.push(...Engine.updateWeeklyQuests(s).reverted);
     Store.save(s);

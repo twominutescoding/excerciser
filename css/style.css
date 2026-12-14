@@ -297,3 +297,42 @@ button.quest { border: 0; width: 100%; text-align: left; color: var(--ink); font
 .setkmrow { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
 .setkm { width: 60px; padding: 8px 4px; }
 .setmeta { font-size: 12px; }
+/* Guided workout */
+.coach-go { display: grid; gap: 2px; padding: 14px; font-size: 17px; }
+.coach-go small { font-size: 12px; font-weight: 500; opacity: .85; }
+.coach { position: fixed; inset: 0; z-index: 35; background: var(--bg); overflow-y: auto; }
+body.coaching { overflow: hidden; }
+body.coaching .tabbar, body.coaching .rest { display: none; }
+.c-wrap { max-width: 520px; margin: 0 auto; padding: 14px 16px calc(24px + env(safe-area-inset-bottom, 0px)); display: grid; gap: 14px; min-height: 100%; align-content: start; }
+.c-head { display: flex; align-items: center; gap: 12px; }
+.c-head .eyebrow { flex: 1; }
+.c-head .mono { font-size: 15px; }
+.c-list { display: grid; gap: 8px; }
+.c-row { display: grid; grid-template-columns: 48px 1fr; gap: 10px; align-items: center; background: var(--surface); border-radius: 14px; padding: 6px 10px 6px 6px; }
+.c-row img, .c-row .ph { width: 48px; height: 48px; border-radius: 10px; object-fit: contain; background: #fff; display: grid; place-items: center; }
+.c-row span { display: grid; min-width: 0; }
+.c-row small { font-size: 12px; }
+.c-cfg { display: grid; gap: 10px; }
+.c-step { display: grid; grid-template-columns: 1fr 40px 56px 40px; align-items: center; gap: 6px; }
+.c-step b { text-align: center; }
+.c-step button, .c-target button { height: 40px; border-radius: 10px; border: 1.5px solid var(--line); background: var(--surface); font-size: 20px; }
+.c-main { padding: 16px; font-size: 18px; }
+.c-stage { display: grid; gap: 14px; justify-items: center; text-align: center; padding: 8px 0; }
+.c-label { font: 800 22px var(--display); text-transform: uppercase; letter-spacing: .04em; }
+.c-clock { position: relative; width: min(72vw, 280px); aspect-ratio: 1; }
+.c-ring { width: 100%; height: 100%; }
+.c-ring circle { transition: stroke-dasharray .2s linear; }
+.c-clock > div { position: absolute; inset: 0; display: grid; place-content: center; }
+.c-clock b { font: 800 clamp(56px, 18vw, 88px)/1 var(--display); font-variant-numeric: tabular-nums; }
+.c-clock small { font-size: 14px; }
+.c-ex { display: grid; grid-template-columns: 96px 1fr; gap: 12px; align-items: center; text-align: left; background: var(--surface); border-radius: 18px; padding: 8px 14px 8px 8px; width: 100%; }
+.c-ex img, .c-ex .ph { width: 96px; height: 96px; border-radius: 12px; object-fit: contain; background: #fff; display: grid; place-items: center; }
+.c-ex h2 { margin: 2px 0 4px; }
+.c-target { display: grid; grid-template-columns: 40px auto 40px; gap: 8px; align-items: center; justify-content: start; }
+.is-change .c-ex { box-shadow: inset 0 0 0 3px var(--good); }
+.c-ctl { display: flex; gap: 8px; }
+.c-ctl .btn { flex: 1; padding: 14px 8px; }
+.c-ctl .btn--plum { flex: 1.4; }
+.c-paused { text-align: center; font: 800 16px var(--display); color: var(--decay); text-transform: uppercase; }
+.c-tiles { grid-template-columns: repeat(2, 1fr); }
+.c-pace { margin-top: 6px; font-size: 13px; }
