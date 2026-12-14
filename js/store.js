@@ -25,6 +25,7 @@ const Store = (() => {
       questsCompleted: 0,
       customExercises: [],
       programs: null,     // filled with starter programs on first load (P.migratePrograms)
+      daily: {},          // watch entries per date: { 'YYYY-MM-DD': { steps, total } }
       activeRun: null,    // workout in progress: { programId, items: [{ exerciseId, sets: [{ v, done }] }] }
     };
   }

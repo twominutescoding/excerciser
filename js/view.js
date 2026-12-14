@@ -71,6 +71,27 @@
       <div class="acct" ${acctOpen ? '' : 'hidden'}><span class="muted" style="padding:12px 18px 4px;font-size:13px">${e(App.ctx.user?.email || '')}</span><button data-action="profile-open">Profile &amp; body</button><button data-action="logout">Sign out</button></div>`;
   }
 
+  // ── Daily energy: one bar split into active (steps + exercises) and resting ──
+  function energyCard(g) {
+    if (g.total == null) return `<div class="energy-row"><div><span class="big" style="color:var(--plum)">${g.active}</span><small>active kcal</small></div></div>
+      <span class="muted" style="font-size:13px">Add height, age and sex in Profile, or the total from your watch, to see the whole day.</span>`;
+    const pa = g.total ? Math.min(100, g.active / g.total * 100) : 0;
+    const parts = [g.stepsKcal && `${g.steps.toLocaleString('en-GB')} steps ${g.stepsKcal}`, g.exercise && `exercises ${g.exercise}`].filter(Boolean).join(' · ');
+    return `<div class="energy-row">
+        <div><span class="big">${g.total}</span><small>total kcal</small></div>
+        <div><span class="big" style="color:var(--plum)">${g.active}</span><small>active</small></div>
+        <div><span class="big" style="color:var(--mute)">${g.resting}</span><small>resting</small></div>
+      </div>
+      <span class="meter energy-bar"><i style="width:${pa}%;background:var(--plum)"></i><i style="width:${100 - pa}%;background:var(--line)"></i></span>
+      <span class="muted" style="font-size:13px">${parts || 'No steps or exercises yet'}${g.watch ? ' · total from watch' : g.isToday ? ` · resting so far (BMR ${g.bmr}/day)` : ' · resting = BMR'}</span>`;
+  }
+  function energyPanel(S) {
+    return `<div class="panel energy">
+      <div class="spread"><span class="eyebrow">Burned today</span><button class="btn btn--soft" data-action="watch-open" style="padding:6px 12px">Watch data</button></div>
+      ${energyCard(P.dayEnergy(S))}
+    </div>`;
+  }
+
   // ── Body tab ──
   function body(ctx) {
     const S = ctx.S, ps = P.parts(S);
@@ -82,6 +103,7 @@
         ${ts.all ? `<button class="panel todaybar" data-action="tab" data-tab="today">
           <span><span class="eyebrow" style="color:var(--plum)">Today's workout</span><b>${ts.done}/${ts.all} sets · +${ts.xp} XP</b></span>
           <span class="meter"><i style="width:${ts.done / ts.all * 100}%;background:var(--plum)"></i></span><span class="mono">Open →</span></button>` : ''}
+        ${energyPanel(S)}
         ${P.body(S).weight ? '' : `<button class="panel nudge" data-action="profile-open"><b>Set your weight for real calories</b><span class="muted">Calories are estimated for ${DATA.REF_WEIGHT} kg until you add yours in Profile.</span></button>`}
         <div class="panel map">${bodyMap(ctx)}
           <div class="legend" style="margin-top:8px"><span>Lv 0</span><span class="ramp"></span><span>Lv 10</span><span class="dash" style="margin-left:8px"></span><span>${risk} fading</span><span class="hitkey" style="margin-left:8px"></span><span>trained today</span></div>
@@ -411,6 +433,13 @@
         <div class="panel">${st.exercises.map(x => `<div class="trow"><span>${e(x.name)}</span><span class="mono muted">${x.amount} ${x.unit}</span><span class="mono">${Math.round(x.cal)} kcal</span></div>`).join('') || '<span class="muted">No data for this period.</span>'}</div></section>
       <section class="sec"><h2>Personal bests</h2>
         <div class="panel">${rec.map(r => `<div class="trow"><span>${e(r.name)}</span><span class="muted">${P.fmtDate(r.date)}</span><span class="mono" style="color:var(--plum)">${r.amount} ${r.unit}</span></div>`).join('') || '<span class="muted">Log workouts to set records.</span>'}</div></section>
+      <section class="sec"><div class="spread"><h2>Daily burn</h2><span class="eyebrow">Tap a day to add watch data</span></div>
+        <div class="panel">${Array.from({ length: 7 }, (_, i) => P.dayEnergy(ctx.S, P.addDays(Store.today(), -i))).map(g => {
+          const pa = g.total ? Math.min(100, g.active / g.total * 100) : 0;
+          return `<button class="watchday trow" data-action="watch-open" data-date="${g.date}"><span>${g.isToday ? 'Today' : P.fmtDate(g.date)}</span>
+            <span class="meter energy-bar">${g.total ? `<i style="width:${pa}%;background:var(--plum)"></i><i style="width:${100 - pa}%;background:var(--line)"></i>` : ''}</span>
+            <span class="mono">${g.total ?? '—'}${g.watch ? '<small style="color:var(--plum)"> ⌚</small>' : ''}<br><small class="muted">${g.active} act.${g.steps ? ` · ${g.steps.toLocaleString('en-GB')} st.` : ''}</small></span></button>`;
+        }).join('')}</div></section>
       <section class="sec"><div class="spread"><h2>History</h2><span class="eyebrow">× undoes an entry</span></div>
         ${st.history.map(({ w, i }) => `<div class="day"><div class="spread"><b>${P.fmtDate(w.date)}</b><span class="mono muted">${w.totalCalories} kcal</span></div>
           <ul>${w.exercises.map((x, xi) => `<li><span>${e(x.name)}</span><span class="mono muted">${x.amount} ${x.unit}</span><button class="x" data-action="rollback" data-w="${i}" data-e="${xi}" aria-label="Roll back ${e(x.name)}">×</button></li>`).join('')}</ul></div>`).join('') || '<span class="muted">No workouts recorded for this period.</span>'}
@@ -504,9 +533,30 @@
           <label>Sex (for BMR)<select id="prof-sex" class="field"><option value="">—</option><option value="m" ${p.sex === 'm' ? 'selected' : ''}>Male</option><option value="f" ${p.sex === 'f' ? 'selected' : ''}>Female</option></select></label>
         </div>
         <div id="prof-stats">${profileStats(ctx.S)}</div>
-        <p class="muted" style="font-size:13px;margin:0">Exercise calories use your body mass: kcal/min = MET × 3.5 × kg ÷ 200 (Compendium of Physical Activities 2024). Height, age and sex feed BMI and resting metabolism (BMR). XP does not depend on body mass.</p>`;
+        <p class="muted" style="font-size:13px;margin:0">Exercise calories use your body mass: kcal/min = MET × 3.5 × kg ÷ 200 (Compendium of Physical Activities 2024). Height, age and sex feed BMI and resting metabolism (BMR). XP does not depend on body mass.</p>
+        <button class="btn btn--plum" data-action="profile-save" style="width:100%;padding:14px">Save</button>`;
       $('sheet').hidden = false;
     },
+    openWatch(ctx, date) {
+      const S = ctx.S, t = Store.today(), d = date || t, w = (S.daily || {})[d] || {};
+      const chips = Array.from({ length: 7 }, (_, i) => P.addDays(t, -i));
+      ctx.watchDate = d;
+      $('sheet-body').innerHTML = `<div class="grab"></div>
+        <div class="spread"><h2>Watch data</h2><button class="x" data-close aria-label="Close">×</button></div>
+        <div class="chips">${chips.map((c, i) => `<button class="chip" data-action="watch-day" data-date="${c}" ${pressed(c === d)}>${i === 0 ? 'Today' : i === 1 ? 'Yesterday' : P.fmtDate(c).split(' ')[0]}</button>`).join('')}</div>
+        <div class="panel form">
+          <label>Day<input id="watch-date" class="field" type="date" max="${t}" value="${d}"></label>
+          <div class="two">
+            <label>Steps<input id="watch-steps" class="field" type="number" inputmode="numeric" min="0" max="100000" step="1" value="${w.steps || ''}"></label>
+            <label>Total kcal (watch)<input id="watch-total" class="field" type="number" inputmode="numeric" min="0" max="10000" step="1" value="${w.total || ''}"></label>
+          </div>
+        </div>
+        <div class="panel energy" id="watch-preview">${energyCard(P.dayEnergy(S, d))}</div>
+        <p class="muted" style="font-size:13px;margin:0">Watch values have priority. Active = steps (walking above rest, ${DATA.MET.walk[0]} MET at 100 steps/min) + exercises logged here. Resting = watch total − active.</p>
+        <div class="watch-btns">${w.steps || w.total ? '<button class="btn" data-action="watch-clear">Clear day</button>' : ''}<button class="btn btn--plum" data-action="watch-save">Save</button></div>`;
+      $('sheet').hidden = false;
+    },
+    renderWatchPreview(ctx, draft) { const b = $('watch-preview'); if (b) b.innerHTML = energyCard(P.dayEnergy(ctx.S, ctx.watchDate, draft)); },
     renderProfileStats(ctx) { const b = $('prof-stats'); if (b) b.innerHTML = profileStats(ctx.S); },
     decay(r) {
       $('decay-body').innerHTML = `

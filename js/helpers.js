@@ -393,6 +393,29 @@ const P = (() => {
   }
   const program = (s, id) => (s.programs || []).find(p => p.id === id) || ready(s).find(p => p.id === id);
 
+  // ── Daily energy. Watch entries (steps, total kcal) have priority over estimates.
+  // Active = steps (net walking cost above rest) + exercises logged here;
+  // resting = watch total − active, or BMR (so far, for today) when there is no watch total.
+  const STEPS_PER_MIN = 100;
+  const kcalPerStep = s => (DATA.MET.walk[0] - 1) * 3.5 * Engine.bodyMass(s) / 200 / STEPS_PER_MIN;
+  function dayEnergy(s, date = Store.today(), draft = null, now = new Date()) {
+    const w = draft || (s.daily && s.daily[date]) || {};
+    const steps = +w.steps || 0, watch = +w.total || 0, bmr = body(s).bmr;
+    const exercise = Math.round(s.workoutLog.filter(x => x.date === date).reduce((a, x) => a + (x.totalCalories || 0), 0));
+    const stepsKcal = Math.round(steps * kcalPerStep(s)), active = exercise + stepsKcal;
+    const isToday = date === Store.today();
+    let total = null, resting = null;
+    if (watch) { total = Math.max(watch, active); resting = total - active; }
+    else if (bmr) { resting = Math.round(bmr * (isToday ? (now.getHours() * 60 + now.getMinutes()) / 1440 : 1)); total = resting + active; }
+    return { date, isToday, steps, exercise, stepsKcal, active, resting, total, bmr, watch: !!watch };
+  }
+  function setDaily(s, date, steps, total) {
+    s.daily = s.daily || {};
+    const v = { steps: Math.max(0, Math.round(+steps || 0)), total: Math.max(0, Math.round(+total || 0)) };
+    if (v.steps || v.total) s.daily[date] = v; else delete s.daily[date];
+  }
+  const dailyDates = s => Object.keys(s.daily || {}).sort().reverse();
+
   // ── Profile: body mass for kcal, BMI, BMR (Mifflin-St Jeor) ──
   function body(s) {
     const p = s.profile || {}, w = +p.weight, h = +p.height, a = +p.age;
@@ -484,7 +507,7 @@ const P = (() => {
     rollback: (s, wi, ei) => { const r = Engine.rollbackExercise(s, wi, ei); if (r) r.revertedQuests.push(...Engine.updateWeeklyQuests(s).reverted); return r; },
     weekly: s => Engine.weeklyQuests(s),
     deleteCustom: (s, id) => Store.deleteCustomExercise(s, id),
-    defaultSets, splitAmount, sumSets, programStats, migratePrograms, program, ready, body,
+    defaultSets, splitAmount, sumSets, programStats, migratePrograms, program, ready, body, dayEnergy, setDaily, dailyDates,
     kcal: (s, x) => Engine.kcalPerUnit(s, x), kcalMin: (s, x) => Engine.kcalPerMin(s, x),
     ensureToday, addToToday, addProgramToToday, logSets, unlogSets, forgetLogged, todayStats,
     radarSVG, toast, confirmDialog, timer, mmss, fmtDate, unitLabel, starterPrograms,

@@ -334,6 +334,19 @@ const App = (() => {
 
     sort(b) { ctx.sort = b.dataset.sort; b.closest('#sheet') ? V.openPicker(ctx) : rerender(); },
     'profile-open'() { V.openProfile(ctx); },
+    'watch-open'(b) { V.openWatch(ctx, b.dataset.date); },
+    'watch-day'(b) { V.openWatch(ctx, b.dataset.date); },
+    'watch-save'() {
+      const v = id => document.getElementById(id).value;
+      P.setDaily(ctx.S, ctx.watchDate, v('watch-steps'), v('watch-total'));
+      _closeSheet(); _saveRerender(); P.toast(`Saved ${ctx.watchDate === Store.today() ? 'today' : P.fmtDate(ctx.watchDate)}`);
+    },
+    'watch-clear'() { P.setDaily(ctx.S, ctx.watchDate, 0, 0); _closeSheet(); _saveRerender(); P.toast('Day cleared', 'info'); },
+    'profile-save'() {
+      ['prof-name', 'prof-weight', 'prof-height', 'prof-age', 'prof-sex'].forEach(id => { const t = document.getElementById(id); if (t) _profileInput(t); });
+      _closeSheet();
+      P.toast('Profile saved');
+    },
 
     // Exercise picker (multi-select) for the program editor or today's workout
     'pick-open'(b) { ctx.pick = { target: b.dataset.target, sel: new Set(), query: '', type: 'all' }; V.openPicker(ctx); },
@@ -397,6 +410,8 @@ const App = (() => {
       }
       if (t.id === 'search') { ctx.query = t.value; V.renderList(ctx); }
       if (t.id && t.id.startsWith('prof-')) _profileInput(t);
+      if (t.id === 'watch-steps' || t.id === 'watch-total') V.renderWatchPreview(ctx, { steps: document.getElementById('watch-steps').value, total: document.getElementById('watch-total').value });
+      if (t.id === 'watch-date' && t.value && t.value <= Store.today()) V.openWatch(ctx, t.value);
       if (t.id === 'pick-search') { ctx.pick.query = t.value; V.renderPickList(ctx); }
       if (t.id === 'prog-name') { const p = _prog(ctx.prog.id); if (p) { p.name = t.value.slice(0, 40) || 'Untitled'; Store.save(ctx.S); } }
       if (t.dataset.progSet) {

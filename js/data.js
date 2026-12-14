@@ -418,6 +418,7 @@ const DATA = (() => {
     WEEKLY_QUEST_TEMPLATES,
     READY_PROGRAMS,
     REF_WEIGHT,
+    MET,
     ACHIEVEMENTS,
   };
 })();
