@@ -6,7 +6,6 @@
    Signals: WebAudio beeps, vibration and spoken cues (speechSynthesis). The screen stays on (Wake Lock).
    Every finished set is logged at once through P.logSets, exactly like ticking it in Today. */
 const Coach = (() => {
-  const DEF = { restSet: 45, restEx: 75, prep: 5, tempo: true, voice: true, sound: true };
   let S = null, el = null, cfg = null;
   let queue = [], q = 0, phase = 'intro', clock = null, ticker = null, wake = null;
   let total = { start: 0, paused: 0 }, pausedAt = 0, lastWhole = -1, reps = 0, target = 0, log = [];
@@ -14,7 +13,7 @@ const Coach = (() => {
   const $ = id => document.getElementById(id);
   const esc = s => P.esc(s);
   const now = () => performance.now();
-  const settings = () => (S.coach = { ...DEF, ...(S.coach || {}) });
+  const settings = () => (S.coach = P.coachCfg(S));
 
   // ── Signals ──
   let ac = null;
@@ -53,7 +52,7 @@ const Coach = (() => {
   const set = r => item(r).sets[r.k];
   const exOf = r => P.ex(S, item(r).exerciseId);
   // Seconds per rep: the exercise's usual pace, or the user's own (saved per exercise)
-  const secPerRep = x => (cfg.pace || {})[x.id] || x.sec || 3;
+  const secPerRep = x => P.repSec(S, x);
   const unitTxt = (x, st) => x.unit === 'min'
     ? (st.v ? `${fmtMin(st.v)}${st.km ? ` · ${st.km} km` : ''}` : `${st.km} km`)
     : `${st.v} reps`;
@@ -63,14 +62,7 @@ const Coach = (() => {
     run().items.forEach((it, i) => { if (P.ex(S, it.exerciseId)) it.sets.forEach((st, k) => { if (!st.done && (st.v > 0 || st.km > 0)) queue.push({ i, k }); }); });
   }
   const setNo = r => { const sets = item(r).sets; return `Set ${r.k + 1} of ${sets.length}`; };
-  function estimate() {
-    return queue.reduce((a, r, n) => {
-      const x = exOf(r), st = set(r);
-      const work = x.unit === 'min' ? (st.v || (st.km ? st.km / (x.dist || 9) * 60 : 1)) * 60 : st.v * secPerRep(x);
-      const next = queue[n + 1];
-      return a + work + (next ? (next.i !== r.i ? cfg.restEx : cfg.restSet) : 0);
-    }, cfg.prep);
-  }
+  const estimate = () => P.durationSec(S, run().items, true);      // same sets as the queue: unticked, with minutes or km
 
   // ── Clock: phase time from timestamps so background throttling never drifts ──
   const elapsed = () => (clock ? ((clock.paused ? clock.pausedAt : now()) - clock.start - clock.off) / 1000 : 0);

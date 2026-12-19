@@ -30,6 +30,7 @@ const App = (() => {
     if (ctx.fmuscle !== 'all') list = list.filter(e => e.muscles && e.muscles[ctx.fmuscle]);
     if (ctx.query) list = list.filter(e => e.name.toLowerCase().includes(ctx.query.toLowerCase()));
     if (ctx.sort === 'kcal') list = [...list].sort((a, b) => (P.kcalMin(ctx.S, b) || 0) - (P.kcalMin(ctx.S, a) || 0));
+    if (ctx.sort === 'muscle' && ctx.fmuscle !== 'all') list = [...list].sort((a, b) => b.muscles[ctx.fmuscle] - a.muscles[ctx.fmuscle]);
     return list;
   }
 

@@ -232,6 +232,28 @@ const P = (() => {
   }
   const sumSets = sets => sets.reduce((a, b) => a + (typeof b === 'number' ? b : b.done ? b.v : 0), 0);
 
+  // ── Duration: the guided workout's model (Coach), work per set at the exercise's pace + the user's rests ──
+  // sets are plain numbers (programs) or { v, km, done } (today); open = only the unticked ones
+  const COACH_DEF = { restSet: 45, restEx: 75, prep: 5, tempo: true, voice: true, sound: true };
+  const coachCfg = s => ({ ...COACH_DEF, ...(s.coach || {}) });
+  const repSec = (s, x) => (coachCfg(s).pace || {})[x.id] || x.sec || 3;
+  function durationSec(s, items, open) {
+    const c = coachCfg(s), q = [];
+    items.forEach((it, i) => {
+      const x = ex(s, it.exerciseId);
+      if (x) it.sets.forEach(st => {
+        const o = typeof st === 'number' ? { v: st } : st;
+        if (!(open && o.done) && (o.v > 0 || o.km > 0)) q.push({ i, x, o });
+      });
+    });
+    return q.reduce((a, { i, x, o }, n) => {
+      const work = x.unit === 'min' ? (o.v || o.km / (x.dist || 9) * 60) * 60 : o.v * repSec(s, x);
+      const next = q[n + 1];
+      return a + work + (next ? (next.i !== i ? c.restEx : c.restSet) : 0);
+    }, q.length ? c.prep : 0);
+  }
+  const durationMin = (s, items, open) => Math.max(1, Math.round(durationSec(s, items, open) / 60));
+
   function programStats(s, p) {
     const entries = p.items.map(it => ({ exerciseId: it.exerciseId, amount: sumSets(it.sets) }));
     const pv = preview(s, entries);
@@ -242,7 +264,7 @@ const P = (() => {
       if (e) Object.entries(e.muscles).forEach(([k, v]) => { if (v >= 0.25) hits.add(k); });
     });
     const trains = DATA.BODY_PART_IDS.filter(k => hits.has(k)).map(k => ({ ...part(k), fading: fading.has(k) }));
-    return { xp: pv.total, cal: pv.cal, sets: p.items.reduce((a, it) => a + it.sets.length, 0), trains, fading: trains.filter(t => t.fading) };
+    return { xp: pv.total, cal: pv.cal, min: p.items.length ? durationMin(s, p.items) : 0, sets: p.items.reduce((a, it) => a + it.sets.length, 0), trains, fading: trains.filter(t => t.fading) };
   }
 
   // ── Today's workout: one per day, every ticked set is logged at once ──
@@ -426,8 +448,8 @@ const P = (() => {
       done++; cal += st.cal || 0;
       Object.entries(st.xp || {}).forEach(([k, v]) => { muscles[k] = (muscles[k] || 0) + v; xp += v; });
     }));
-    const left = preview(s, run.items.map(it => ({ exerciseId: it.exerciseId, amount: it.sets.reduce((a, st) => a + (st.done ? 0 : st.v), 0) }))).total;
-    return { all, done, xp, cal: Math.round(cal), muscles, left };
+    const pv = preview(s, run.items.map(it => ({ exerciseId: it.exerciseId, amount: it.sets.reduce((a, st) => a + (st.done ? 0 : st.v), 0) })));
+    return { all, done, xp, cal: Math.round(cal), muscles, left: pv.total, calLeft: pv.cal, minLeft: all > done ? durationMin(s, run.items, true) : 0 };
   }
 
   // Two ready-made programs so a new user has something to start from
@@ -447,7 +469,7 @@ const P = (() => {
       if (!r.kcal) return r;
       const f = r.kcal / preview(s, r.items.map(it => ({ exerciseId: it.exerciseId, amount: sumSets(it.sets) }))).cal;
       const scale = (x, v) => (x.unit === 'min' ? Math.max(0.5, Math.round(v * f * 2) / 2) : Math.max(1, Math.round(v * f)));
-      return { ...r, minutes: Math.round(r.minutes * f), items: r.items.map(it => ({ exerciseId: it.exerciseId, sets: it.sets.map(v => scale(ex(s, it.exerciseId), v)) })) };
+      return { ...r, items: r.items.map(it => ({ exerciseId: it.exerciseId, sets: it.sets.map(v => scale(ex(s, it.exerciseId), v)) })) };
     });
   }
   const program = (s, id) => (s.programs || []).find(p => p.id === id) || ready(s).find(p => p.id === id);
@@ -608,7 +630,7 @@ const P = (() => {
     rollback, deleteLogSet, deleteDay, logSetsOf,
     weekly: s => Engine.weeklyQuests(s),
     deleteCustom: (s, id) => Store.deleteCustomExercise(s, id),
-    defaultSets, splitAmount, sumSets, programStats, migratePrograms, program, ready, body, dayEnergy, setDaily, dailyDates, migrateCardio,
+    defaultSets, splitAmount, sumSets, programStats, COACH_DEF, coachCfg, repSec, durationSec, durationMin, migratePrograms, program, ready, body, dayEnergy, setDaily, dailyDates, migrateCardio,
     kcal: (s, x) => Engine.kcalPerUnit(s, x), cardioWeek: s => Engine.cardioWeek(s), kcalMin: (s, x) => Engine.kcalPerMin(s, x),
     ensureToday, addToToday, addProgramToToday, logSets, unlogSets, forgetLogged, todayStats,
     radarSVG, toast, confirmDialog, timer, mmss, fmtDate, unitLabel, starterPrograms,

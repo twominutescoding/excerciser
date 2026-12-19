@@ -168,8 +168,8 @@
       <div class="spread"><span class="eyebrow">Best for ${p.name.toLowerCase()}</span><span class="eyebrow">✓ = in today</span></div>
       <div class="mini-ex">${ex.map(x => `<button class="tile ${inToday.has(x.id) ? 'in' : ''}" data-action="info" data-id="${x.id}">${pic(x)}<span>${e(x.name)}<br><span class="muted mono" style="font-size:11px;padding:0">${Math.round(x.muscles[p.id] * 100)}%</span></span></button>`).join('')}</div>
       <button class="btn btn--plum" data-action="train-part" data-part="${p.id}">Choose ${p.name.toLowerCase()} exercises for today</button>
-      ${rp ? `<button class="btn btn--line" data-action="prog-add" data-id="${rp.id}">Or add “${e(rp.name)}” · ${rp.minutes} min ready-made</button>` : ''}
-      ${rb ? `<button class="btn btn--line" data-action="prog-add" data-id="${rb.id}">Or “${e(rb.name)}” · floor and wall only</button>` : ''}
+      ${rp ? `<button class="btn btn--line" data-action="prog-add" data-id="${rp.id}">Or add “${e(rp.name)}” · ~${P.programStats(ctx.S, rp).min} min · ${P.programStats(ctx.S, rp).cal} kcal</button>` : ''}
+      ${rb ? `<button class="btn btn--line" data-action="prog-add" data-id="${rb.id}">Or “${e(rb.name)}” · ~${P.programStats(ctx.S, rb).min} min · ${P.programStats(ctx.S, rb).cal} kcal, floor and wall only</button>` : ''}
     </div>`;
   }
 
@@ -191,7 +191,7 @@
     box.innerHTML = editing ? progEdit(ctx) : todayView(ctx) + progList(ctx) + readyList(S);
   }
   const curProg = ctx => ctx.S.programs.find(p => p.id === ctx.prog.id);
-  const progSum = st => `<div class="sum"><div><span class="eyebrow">Full program</span><div class="big">+${st.xp} XP</div></div><div><span class="eyebrow">${st.sets} sets</span><div class="big">${st.cal} kcal</div></div></div>`;
+  const progSum = st => `<div class="sum"><div><span class="eyebrow">Full program · ${st.sets} sets</span><div class="big">~${st.min} min</div></div><div><span class="eyebrow">+${st.xp} XP</span><div class="big">${st.cal} kcal</div></div></div>`;
   const todaySum = ts => `<div class="sum"><div><span class="eyebrow">Earned today</span><div class="big">+${ts.xp} XP</div></div><div><span class="eyebrow">Still planned</span><div class="big">+${ts.left} XP</div></div></div>`;
   const muscleChips = ts => {
     const list = Object.entries(ts.muscles).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
@@ -207,7 +207,7 @@
         ${ts.all ? `<span class="mono muted">${ts.done}/${ts.all} sets</span>` : ''}</div>
       ${ts.all ? `<div class="meter"><i style="width:${ts.done / ts.all * 100}%;background:var(--plum)"></i></div>` : ''}
       <span class="muted" style="font-size:13px">${ts.all ? 'Every ✓ logs that set straight away: XP, quests and the body map update as you go. Untick to undo.' : 'Nothing planned yet. Add a program below, pick exercises, or tap a muscle on the body map and choose “Train this”.'}</span>
-      ${ts.all > ts.done ? `<button class="btn btn--plum coach-go" data-action="coach-open">▶ Start guided workout<small>timer, rests and cues for the ${ts.all - ts.done} sets left</small></button>` : ''}
+      ${ts.all > ts.done ? `<button class="btn btn--plum coach-go" data-action="coach-open">▶ Start guided workout<small>~${ts.minLeft} min · ${ts.calLeft} kcal · timer, rests and cues for the ${ts.all - ts.done} sets left</small></button>` : ''}
       ${muscleChips(ts)}
       <div class="list">${run.items.map((it, i) => {
         const x = P.ex(S, it.exerciseId);
@@ -243,8 +243,8 @@
     const st = P.programStats(S, p), run = S.activeRun;
     const added = run.programIds.includes(p.id);
     const meta = p.ready
-      ? `${p.style} · ~${p.minutes} min · ${st.cal} kcal · ~${st.xp} XP${p.items.some(it => (P.ex(S, it.exerciseId) || {}).type === 'weights') ? ' · dumbbells' : ''}`
-      : `${p.items.length} exercises · ${st.sets} sets · ~${st.xp} XP · ${p.lastDone ? 'last done ' + P.fmtDate(p.lastDone) : 'not done yet'}`;
+      ? `${p.style} · ~${st.min} min · ${st.cal} kcal · ~${st.xp} XP${p.items.some(it => (P.ex(S, it.exerciseId) || {}).type === 'weights') ? ' · dumbbells' : ''}`
+      : `~${st.min} min · ${st.cal} kcal · ${p.items.length} exercises · ${st.sets} sets · ~${st.xp} XP · ${p.lastDone ? 'last done ' + P.fmtDate(p.lastDone) : 'not done yet'}`;
     return `<article class="panel prog">
       <div class="spread" style="align-items:start"><div style="min-width:0"><h2>${e(p.name)}</h2>
         <span class="muted" style="font-size:13px">${meta}</span></div>
@@ -263,6 +263,7 @@
       <div class="list">${list.map(p => progCard(S, p)).join('')}</div></details>`;
     return `<div class="spread" style="margin-top:18px"><h2>Ready-made</h2></div>
       ${group('Burn calories', 'kcal estimated for a ~75 kg person', all.filter(p => p.group === 'burn'), true)}
+      ${group('Burn calories · no equipment', 'Everything on a mat: no rope, no running track', all.filter(p => p.group === 'burnbare'), false)}
       ${group('Full body', 'Every muscle in one session, 30–60 min · with dumbbells or no equipment', all.filter(p => p.group === 'full'), true)}
       ${group('10 minutes per muscle', 'HIIT and strength, one muscle at a time', all.filter(p => p.group === 'part'), false)}
       ${group('10 minutes per muscle · no equipment', 'Just the floor and a wall: no towel, door, chair or dumbbells', all.filter(p => p.group === 'bare'), false)}`;
@@ -310,7 +311,8 @@
   const fmtKcal = v => (v >= 10 ? Math.round(v) : v >= 1 ? v.toFixed(1) : v.toFixed(2));
   const kcalTxt = (S, x) => (x.met ? `${Math.round(P.kcalMin(S, x))} kcal/min` : `${fmtKcal(P.kcal(S, x))} kcal/${unitShort(x.unit).replace(/s$/, '')}`);
   const byKcal = (S, list) => [...list].sort((a, b) => (P.kcalMin(S, b) || 0) - (P.kcalMin(S, a) || 0));
-  const sortSeg = ctx => `<div class="seg">${[['default', 'Default order'], ['kcal', 'Most kcal / min']].map(([k, l]) => `<button data-action="sort" data-sort="${k}" ${pressed(ctx.sort === k)}>${l}</button>`).join('')}</div>`;
+  // part: the muscle filtered on (library) or picked from the body map; adds "most % of that muscle"
+  const sortSeg = (ctx, part) => `<div class="seg">${[['default', 'Default order'], ['kcal', 'Most kcal / min'], ...(part ? [['muscle', `Most ${P.part(part).name.toLowerCase()} %`]] : [])].map(([k, l]) => `<button data-action="sort" data-sort="${k}" ${pressed(ctx.sort === k)}>${l}</button>`).join('')}</div>`;
 
   // BMI half-gauge: 15 … 40 across the arc, coloured bands, needle at the value
   function bmiGauge(b) {
@@ -370,7 +372,7 @@
         <input id="search" class="field" type="search" placeholder="Search ${P.exercises(S).length} exercises" value="${e(ctx.query)}">
         <div class="seg">${[['all', 'All'], ['bodyweight', 'Bodyweight'], ['cardio', 'Cardio'], ['weights', 'Weights']].map(([k, l]) => `<button data-action="ftype" data-type="${k}" ${pressed(ctx.ftype === k)}>${l}</button>`).join('')}</div>
         <div class="seg">${[['all', 'Any muscle'], ...DATA.BODY_PARTS.map(p => [p.id, p.name])].map(([k, l]) => `<button data-action="fmuscle" data-muscle="${k}" ${pressed(ctx.fmuscle === k)}>${l}</button>`).join('')}</div>
-        ${sortSeg(ctx)}
+        ${sortSeg(ctx, ctx.fmuscle !== 'all' && ctx.fmuscle)}
         <div class="list" id="lib"></div>
       </section>
       <section class="sec">
@@ -397,7 +399,7 @@
     box.innerHTML = App.filtered().map(x => {
       return `<div class="lrow">
         <button class="thumbbtn" data-action="info" data-id="${x.id}" aria-label="How to do ${e(x.name)}">${pic(x)}</button>
-        <div style="min-width:0"><b>${e(x.name)}</b><small>${kcalTxt(ctx.S, x)} · ${P.musclesSorted(x).map(([k, v]) => `${P.part(k).name} ${Math.round(v * 100)}%`).join(' · ')}</small></div>
+        <div style="min-width:0"><b>${e(x.name)}</b><small>${kcalTxt(ctx.S, x)} · ${P.musclesSorted(x).sort(([a], [b]) => (b === ctx.fmuscle) - (a === ctx.fmuscle)).map(([k, v]) => `${P.part(k).name} ${Math.round(v * 100)}%`).join(' · ')}</small></div>
         <button class="round" data-action="to-prog-open" data-id="${x.id}" aria-label="Add ${e(x.name)} to today or a program">+</button>
       </div>`;
     }).join('') || '<span class="muted">Nothing matches.</span>';
@@ -553,7 +555,7 @@
         ${ctx.pick.part ? `<div class="chips"><button class="chip" data-action="pick-part-clear" aria-label="Show all muscles">${P.part(ctx.pick.part).name} ×</button></div>` : ''}
         <input id="pick-search" class="field" type="search" placeholder="Search by name or muscle" value="${e(ctx.pick.query)}">
         <div class="seg">${[['all', 'All'], ['bodyweight', 'No equipment'], ['weights', 'Dumbbells'], ['cardio', 'Cardio']].map(([k, l]) => `<button data-action="pick-type" data-type="${k}" ${pressed(ctx.pick.type === k)}>${l}</button>`).join('')}</div>
-        ${sortSeg(ctx)}
+        ${sortSeg(ctx, ctx.pick.part)}
         <div class="list" id="pick-list"></div>
         <div class="pick-foot"><button class="btn btn--plum" id="pick-add" data-action="pick-add" style="width:100%;padding:14px">Select exercises</button></div>`;
       $('sheet').hidden = false;
