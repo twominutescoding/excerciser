@@ -439,7 +439,7 @@ const DATA = (() => {
     { id: 'r_triceps', group: 'part', part: 'triceps', name: 'Triceps in 10', style: 'Strength', items: [
       ['diamond_pushups', 10, 8], ['dips_chair', 15, 12], ['db_overhead_tricep_ext', 12, 10], ['close_grip_pushups', 10]] },
     { id: 'r_abs', group: 'part', part: 'abs', name: 'Abs in 10', style: 'HIIT core', items: [
-      ['bicycle_crunch', 30, 30], ['leg_raises', 12, 12], ['russian_twist', 30], ['mountain_climb', 20], ['plank', 0.5]] },
+      ['bicycle_crunch', 30, 30], ['leg_raises', 12, 12], ['russian_twist', 30], ['plank', 1]] },
     { id: 'r_quads', group: 'part', part: 'quads', name: 'Quads in 10', style: 'HIIT legs', items: [
       ['squats', 20, 20], ['jump_squats', 12, 12], ['split_squats', 12], ['wall_sit', 1]] },
     { id: 'r_hamstrings', group: 'part', part: 'hamstrings', name: 'Hamstrings in 10', style: 'Strength', items: [
