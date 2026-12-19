@@ -549,7 +549,7 @@ const DATA = (() => {
       ['jumping_jacks', 50, 50], ['star_jumps', 20, 20], ['burpees', 12, 12], ['run_in_place', 1, 1], ['jump_squats', 15, 15], ['plank', 1]] },
     { id: 'r_burn200_bare', group: 'burnbare', kcal: 200, name: 'Burn 200 kcal · no gear', style: 'HIIT + strength', items: [
       ['jumping_jacks', 50, 50], ['high_knees', 1, 1, 1], ['burpees', 12, 12, 12], ['jump_squats', 15, 15, 15], ['mountain_climb', 30, 30, 30],
-      ['skater_hops', 20, 20], ['ski_step', 1, 1], ['pushups', 15, 15], ['plank', 1, 1]] },
+      ['scissor_jumps', 20, 20], ['quick_feet', 1, 1], ['pushups', 15, 15], ['plank', 1, 1]] },
     { id: 'r_burn300_bare', group: 'burnbare', kcal: 300, name: 'Burn 300 kcal · no gear', style: 'HIIT + strength', items: [
       ['jumping_jacks', 50], ['run_in_place', 8, 8], ['burpees', 15, 15, 15], ['jump_lunges', 20, 20], ['high_knees', 2, 2],
       ['mountain_climb', 30, 30], ['squats', 20, 20], ['plank', 1]] },
@@ -559,25 +559,25 @@ const DATA = (() => {
 
     { id: 'r_fullbody', group: 'full', name: 'Full body · 45 min', style: 'Strength + HIIT', items: [
       ['jumping_jacks', 50], ['inchworm', 8], ['db_goblet_squat', 12, 12, 10], ['db_romanian_deadlift', 12, 12, 10], ['pushups', 15, 12, 10],
-      ['db_one_arm_row', 12, 12, 12], ['db_shoulder_press', 12, 10, 10], ['db_rear_lunge', 12, 12], ['db_bicep_curl', 12, 10], ['dips_chair', 12, 12],
+      ['db_one_arm_row', 12, 12, 12], ['db_shoulder_press', 12, 10, 10], ['db_contralateral_lunge', 12, 12], ['db_hammer_curl_press', 10, 10], ['dips_chair', 12, 12],
       ['calf_raises', 25, 25], ['mountain_climb', 30, 30], ['bicycle_crunch', 30, 30], ['plank', 1, 1], ['burpees', 10]] },
     { id: 'r_fullbody_bare', group: 'full', name: 'Full body · 45 min · no gear', style: 'Strength + HIIT', items: [
-      ['jumping_jacks', 50], ['inchworm', 8], ['squats', 20, 20, 15], ['pushups', 15, 12, 10], ['walking_lunges', 20, 20],
+      ['jumping_jacks', 50], ['inchworm', 8], ['squats', 20, 20, 15], ['pushups', 15, 12, 10], ['lunge_twist', 16, 16],
       ['reverse_pushups', 12, 12, 12], ['single_leg_bridge', 12, 12], ['pike_pushups', 10, 8], ['leg_biceps_curl', 12, 12], ['floor_dips', 15, 12],
-      ['calf_raises', 25, 25], ['mountain_climb', 30, 30], ['bicycle_crunch', 30, 30], ['plank', 1, 1], ['burpees', 10, 10]] },
+      ['calf_raises', 25, 25], ['mountain_climb', 30, 30], ['windshield_wipers', 10, 10], ['plank', 1, 1], ['burpees', 10, 10]] },
 
     { id: 'r_chest', group: 'part', part: 'chest', name: 'Chest in 10', style: 'Strength', items: [
-      ['pushups', 15, 12], ['wide_pushups', 12, 10], ['decline_pushups', 10], ['db_flyes', 12, 12]] },
+      ['pushups', 15, 12], ['db_neutral_press', 12, 10], ['decline_pushups', 10], ['db_flyes', 12, 12]] },
     { id: 'r_back', group: 'part', part: 'back', name: 'Back in 10', style: 'Strength', items: [
-      ['db_one_arm_row', 12, 12], ['towel_row', 15], ['reverse_pushups', 12, 12], ['superman', 15]] },
+      ['db_one_arm_row', 12, 12], ['db_rotational_row', 12], ['db_lying_rear_delt_row', 12, 12], ['superman', 15]] },
     { id: 'r_shoulders', group: 'part', part: 'shoulders', name: 'Shoulders in 10', style: 'Strength', items: [
-      ['pike_pushups', 10, 8], ['db_shoulder_press', 12, 10], ['db_lateral_raise', 12], ['plank_shoulder_taps', 20, 20]] },
+      ['pike_pushups', 10, 8], ['db_shoulder_press', 12, 10], ['db_lateral_raise', 12], ['db_cuban_press', 12, 12]] },
     { id: 'r_biceps', group: 'part', part: 'biceps', name: 'Biceps in 10', style: 'Strength', items: [
-      ['db_bicep_curl', 12, 10], ['db_hammer_curl', 12, 10], ['db_concentration_curl', 10], ['towel_row', 15]] },
+      ['db_bicep_curl', 12, 10], ['db_hammer_curl', 12, 10], ['db_waiter_curl', 10], ['db_high_curl', 12]] },
     { id: 'r_triceps', group: 'part', part: 'triceps', name: 'Triceps in 10', style: 'Strength', items: [
-      ['diamond_pushups', 10, 8], ['dips_chair', 15, 12], ['db_overhead_tricep_ext', 12, 10], ['close_grip_pushups', 10]] },
+      ['diamond_pushups', 10, 8], ['dips_chair', 15, 12], ['db_overhead_tricep_ext', 12, 10], ['db_bent_over_tricep_ext', 12]] },
     { id: 'r_abs', group: 'part', part: 'abs', name: 'Abs in 10', style: 'HIIT core', items: [
-      ['bicycle_crunch', 30, 30], ['leg_raises', 12, 12], ['russian_twist', 30], ['plank', 1]] },
+      ['bicycle_crunch', 30, 30], ['windshield_wipers', 10, 10], ['russian_twist', 30], ['plank', 1]] },
     { id: 'r_quads', group: 'part', part: 'quads', name: 'Quads in 10', style: 'HIIT legs', items: [
       ['squats', 20, 20], ['jump_squats', 12, 12], ['split_squats', 12], ['wall_sit', 1]] },
     { id: 'r_hamstrings', group: 'part', part: 'hamstrings', name: 'Hamstrings in 10', style: 'Strength', items: [
@@ -587,31 +587,31 @@ const DATA = (() => {
     { id: 'r_calves', group: 'part', part: 'calves', name: 'Calves in 10', style: 'HIIT', items: [
       ['calf_raises', 25, 25], ['single_leg_calf_raise', 15, 15], ['jumping_jacks', 50, 50]] },
     { id: 'r_cardio', group: 'part', part: 'cardio', name: 'Cardio in 10', style: 'HIIT', items: [
-      ['jumping_jacks', 50], ['high_knees', 1.5], ['burpees', 10, 10], ['mountain_climb', 30, 30]] },
+      ['jumping_jacks', 50], ['high_knees', 1.5], ['burpees', 10, 10], ['cross_mountain_climber', 30, 30]] },
 
     // group 'bare': the same 10 minutes per muscle with no equipment at all: only the floor and a wall (no towel, door, chair or stairs)
     { id: 'r_chest_bare', group: 'bare', part: 'chest', name: 'Chest in 10 · no gear', style: 'Strength', items: [
-      ['pushups', 15, 12], ['wide_pushups', 12, 10], ['shoulder_tap_pushups', 12], ['archer_pushups', 6, 6]] },
+      ['pushups', 15, 12], ['wide_pushups', 12, 10], ['chest_tap_pushups', 12], ['archer_pushups', 6, 6]] },
     { id: 'r_back_bare', group: 'bare', part: 'back', name: 'Back in 10 · no gear', style: 'Strength', items: [
-      ['reverse_pushups', 12, 12], ['superman', 15, 15], ['lower_back_curl', 15], ['plank', 1]] },
+      ['reverse_pushups', 12, 12], ['superman', 15, 15], ['lower_back_curl', 15], ['swimmer_kicks', 30]] },
     { id: 'r_shoulders_bare', group: 'bare', part: 'shoulders', name: 'Shoulders in 10 · no gear', style: 'Strength', items: [
-      ['pike_pushups', 10, 8], ['plank_shoulder_taps', 20], ['inchworm', 8, 8], ['bear_crawl', 1]] },
+      ['pike_pushups', 10, 8], ['hindu_pushups', 10], ['inchworm', 8, 8], ['bear_crawl', 1]] },
     { id: 'r_biceps_bare', group: 'bare', part: 'biceps', name: 'Biceps in 10 · no gear', style: 'Strength', items: [
       ['leg_biceps_curl', 12, 12, 12], ['side_biceps_curl', 12, 12, 12], ['reverse_pushups', 12]] },
     { id: 'r_triceps_bare', group: 'bare', part: 'triceps', name: 'Triceps in 10 · no gear', style: 'Strength', items: [
-      ['diamond_pushups', 10, 8], ['floor_dips', 15, 12], ['kneeling_tricep_ext', 10, 10], ['close_grip_pushups', 10]] },
+      ['diamond_pushups', 10, 8], ['floor_dips', 15, 12], ['side_pushups', 10, 10], ['kneeling_tricep_ext', 10]] },
     { id: 'r_abs_bare', group: 'bare', part: 'abs', name: 'Abs in 10 · no gear', style: 'Core', items: [
-      ['crunches', 20, 20], ['reverse_crunch', 15], ['dead_bug', 16, 16], ['heel_touchers', 30]] },
+      ['three_quarter_situp', 15, 15], ['tuck_crunch', 15], ['dead_bug', 16, 16], ['elbow_to_knee', 20]] },
     { id: 'r_quads_bare', group: 'bare', part: 'quads', name: 'Quads in 10 · no gear', style: 'HIIT legs', items: [
-      ['squats', 20, 20], ['walking_lunges', 20], ['jump_squats', 15], ['wall_sit', 1]] },
+      ['squats', 20, 20], ['lunge_twist', 16], ['semi_squat_jump', 15], ['wall_march_sit', 20]] },
     { id: 'r_hamstrings_bare', group: 'bare', part: 'hamstrings', name: 'Hamstrings in 10 · no gear', style: 'Strength', items: [
       ['single_leg_bridge', 12, 12], ['standing_leg_curl', 15, 15], ['reverse_plank', 12], ['glute_bridge_march', 20]] },
     { id: 'r_glutes_bare', group: 'bare', part: 'glutes', name: 'Glutes in 10 · no gear', style: 'Strength', items: [
-      ['glute_bridge', 20, 20], ['side_plank_abduction', 12], ['curtsy_lunge', 16, 16], ['single_leg_bridge', 12]] },
+      ['glute_bridge', 20, 20], ['twist_hip_lift', 16], ['curtsy_lunge', 16, 16], ['pelvic_tilt_bridge', 12]] },
     { id: 'r_calves_bare', group: 'bare', part: 'calves', name: 'Calves in 10 · no gear', style: 'HIIT', items: [
       ['calf_raises', 30, 30], ['single_leg_calf_raise', 15, 15], ['jumping_jacks', 50, 50]] },
     { id: 'r_cardio_bare', group: 'bare', part: 'cardio', name: 'Cardio in 10 · no gear', style: 'HIIT', items: [
-      ['star_jumps', 30, 30], ['high_knees', 1], ['jack_burpees', 10], ['ski_step', 1]] },
+      ['star_jumps', 30, 30], ['quick_feet', 1], ['scissor_jumps', 20, 20], ['astride_jumps', 12, 12]] },
   ];
 
   return {
