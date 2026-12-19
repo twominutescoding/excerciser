@@ -105,6 +105,19 @@ const App = (() => {
     r.revertedQuests.forEach(q => P.toast(`Quest "${q.name}" back in progress`, 'bad'));
     r.removedAchievements.forEach(a => P.toast(`Achievement removed: ${a.icon} ${a.name}`, 'bad'));
   }
+  // A done set changed (e.g. 8 reps instead of 10): log it again with the new amount, keeping its guided-workout time
+  function _editDone(i, k, v, km) {
+    const it = ctx.S.activeRun.items[i], st = it.sets[k];
+    if (v === st.v && km === st.km) return rerender();
+    const time = st.time;
+    _reverted(P.unlogSets(ctx.S, [[i, k]]));
+    st.v = v; if (km) st.km = km; else delete st.km;
+    if (time) st.time = time;
+    const res = P.logSets(ctx.S, [[i, k]]);
+    if (!res.ok) P.toast(res.msg, 'info');
+    else P.toast(`${P.ex(ctx.S, it.exerciseId).name}: set ${k + 1} → ${v}`, 'info');
+    rerender();
+  }
   function _sheetToToday(id, log) {
     const e = P.ex(ctx.S, id);
     const sets = Math.max(1, Math.min(20, +document.getElementById('ql-sets').value || 1));
@@ -275,6 +288,17 @@ const App = (() => {
         ctx.S.activeRun.items.splice(i, 1);
         _saveRerender();
       });
+    },
+    // − / + next to a set: 1 rep or ½ minute; a done set is logged again with the new amount
+    'set-step'(b) {
+      const [i, k] = b.dataset.set.split(':').map(Number), d = +b.dataset.d;
+      const it = _target().items[i], x = P.ex(ctx.S, it.exerciseId), stp = x.unit === 'reps' ? 1 : 0.5;
+      const step = v => Math.max(0, Math.round((v + d * stp) * 10) / 10);
+      if (_editing()) { it.sets[k] = step(it.sets[k]); return _saveRerender(); }
+      const st = it.sets[k];
+      if (!st.done) { st.v = step(st.v); return _saveRerender(); }
+      const v = Math.max(stp, step(st.v));
+      if (v !== st.v) _editDone(i, k, v, st.km);
     },
     'set-add'(b) {
       const it = _target().items[+b.dataset.idx];
@@ -502,14 +526,7 @@ const App = (() => {
       const v = t.dataset.progSet ? n : st.v;
       if (v === st.v && km === st.km) return;
       if (!v && !km) { t.value = t.dataset.progSet ? st.v : (st.km || ''); return P.toast('Enter an amount, or untick the set', 'info'); }
-      const time = st.time;
-      _reverted(P.unlogSets(ctx.S, [[i, k]]));
-      st.v = v; if (km) st.km = km; else delete st.km;
-      if (time) st.time = time;
-      const res = P.logSets(ctx.S, [[i, k]]);
-      if (!res.ok) { P.toast(res.msg, 'info'); return rerender(); }
-      P.toast(`${P.ex(ctx.S, it.exerciseId).name}: set ${k + 1} updated`);
-      rerender();
+      _editDone(i, k, v, km);
     });
     document.addEventListener('keydown', e => {
       if (e.key === 'Enter' && e.target.id === 'hero-name') actions.start();

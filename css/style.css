@@ -150,8 +150,12 @@ h3 { font-size: 17px; font-weight: 700; }
 .item-head img, .item-head .ph { width: 56px; height: 56px; border-radius: 12px; background: #fff; object-fit: contain; display: grid; place-items: center; }
 .item-head .ph { background: var(--plum-soft); color: var(--plum); font: 800 20px var(--display); }
 .sets { display: grid; gap: 6px; }
-.setrow { display: grid; grid-template-columns: 22px 84px 1fr auto; gap: 10px; align-items: center; padding: 4px 6px; border-radius: 12px; }
+.setrow { display: grid; grid-template-columns: 22px auto 1fr auto; gap: 10px; align-items: center; padding: 4px 6px; border-radius: 12px; }
 .setrow.done { background: color-mix(in srgb, var(--good) 14%, transparent); }
+.stepin { display: flex; align-items: center; gap: 4px; }
+.stepbtn { width: 34px; height: 38px; border-radius: 10px; border: 1.5px solid var(--line); background: var(--surface); color: var(--ink); font: 600 20px/1 var(--body); padding: 0; touch-action: manipulation; }
+.stepbtn:active { background: var(--plum-soft); }
+.stepin .setin { width: 58px; padding: 8px 4px; }
 .setin { width: 84px; padding: 8px 10px; border-radius: 10px; border: 1.5px solid var(--line); background: var(--bg); font: 500 16px var(--mono); text-align: center; }
 .tick { width: 44px; height: 40px; border-radius: 12px; border: 1.5px solid var(--line); background: var(--surface); font-size: 18px; color: var(--mute); }
 .tick[aria-pressed="true"] { background: var(--good); border-color: var(--good); color: #fff; }

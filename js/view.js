@@ -277,7 +277,7 @@
       const done = running && st.done;
       return `<div class="setrow ${done ? 'done' : ''}">
         <span class="mono muted">${k + 1}</span>
-        <input id="set-${i}-${k}" class="setin" inputmode="decimal" value="${v}" data-prog-set="${i}:${k}" aria-label="Set ${k + 1} ${x.unit}" ${done ? 'title="Done: change it and its XP and kcal are recalculated"' : ''}>
+        <span class="stepin"><button class="stepbtn" data-action="set-step" data-set="${i}:${k}" data-d="-1" aria-label="Set ${k + 1}: less">−</button><input id="set-${i}-${k}" class="setin" inputmode="decimal" value="${v}" data-prog-set="${i}:${k}" aria-label="Set ${k + 1} ${x.unit}" ${done ? 'title="Done: change it and its XP and kcal are recalculated"' : ''}><button class="stepbtn" data-action="set-step" data-set="${i}:${k}" data-d="1" aria-label="Set ${k + 1}: more">+</button></span>
         <span class="muted setunits">${running && x.dist ? `<span class="setkmrow">${unitShort(x.unit)}<input class="setin setkm" inputmode="decimal" placeholder="km" value="${st.km || ''}" data-run-km="${i}:${k}" aria-label="Set ${k + 1} km">km</span>` : unitShort(x.unit)}${done ? `<span class="mono setmeta">${st.time ? `⏱ ${P.mmss(st.time)} · ` : ''}${x.dist && st.km && st.v ? `${P.mmss(Math.round(st.v * 60 / st.km))}/km · ` : ''}<span style="color:var(--good)">+${Object.values(st.xp || {}).reduce((a, b) => a + b, 0)} XP</span></span>` : ''}</span>
         ${running ? `<button class="tick" data-action="set-done" data-set="${i}:${k}" aria-pressed="${!!st.done}" aria-label="Set ${k + 1} done">✓</button>` : ''}
       </div>`;
