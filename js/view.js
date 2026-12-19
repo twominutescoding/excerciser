@@ -158,7 +158,7 @@
     const ex = P.exercises(ctx.S).filter(x => (x.muscles[p.id] || 0) >= 0.25).sort((a, b) => b.muscles[p.id] - a.muscles[p.id]).slice(0, 6);
     const run = ctx.S.activeRun, inToday = new Set(run ? run.items.map(it => it.exerciseId) : []);
     const got = P.todayStats(ctx.S).muscles[p.id] || 0;
-    const rp = P.ready(ctx.S).find(r => r.part === p.id);
+    const rp = P.ready(ctx.S).find(r => r.part === p.id && r.group === 'part'), rb = P.ready(ctx.S).find(r => r.part === p.id && r.group === 'bare');
     return `<div class="panel muscle">
       <div class="muscle-head"><div><span class="eyebrow">${p.daysSince === null ? 'Never trained' : p.daysSince === 0 ? 'Trained today' : `Last trained ${p.daysSince} d ago`}</span><h2>${p.name}</h2></div><span class="lvl"><small>Lv</small>${p.level}</span></div>
       <div class="meter" style="height:10px"><i style="width:${p.pct}%;background:var(--plum)"></i><i class="decay" style="left:${p.decayLeft}%;width:${p.decayPct}%"></i></div>
@@ -169,6 +169,7 @@
       <div class="mini-ex">${ex.map(x => `<button class="tile ${inToday.has(x.id) ? 'in' : ''}" data-action="info" data-id="${x.id}">${pic(x)}<span>${e(x.name)}<br><span class="muted mono" style="font-size:11px;padding:0">${Math.round(x.muscles[p.id] * 100)}%</span></span></button>`).join('')}</div>
       <button class="btn btn--plum" data-action="train-part" data-part="${p.id}">Choose ${p.name.toLowerCase()} exercises for today</button>
       ${rp ? `<button class="btn btn--line" data-action="prog-add" data-id="${rp.id}">Or add “${e(rp.name)}” · ${rp.minutes} min ready-made</button>` : ''}
+      ${rb ? `<button class="btn btn--line" data-action="prog-add" data-id="${rb.id}">Or “${e(rb.name)}” · floor and wall only</button>` : ''}
     </div>`;
   }
 
@@ -263,7 +264,8 @@
     return `<div class="spread" style="margin-top:18px"><h2>Ready-made</h2></div>
       ${group('Burn calories', 'kcal estimated for a ~75 kg person', all.filter(p => p.group === 'burn'), true)}
       ${group('Full body', 'Every muscle in one session, 30–60 min · dumbbells', all.filter(p => p.group === 'full'), true)}
-      ${group('10 minutes per muscle', 'HIIT and strength, one muscle at a time', all.filter(p => p.group === 'part'), false)}`;
+      ${group('10 minutes per muscle', 'HIIT and strength, one muscle at a time', all.filter(p => p.group === 'part'), false)}
+      ${group('10 minutes per muscle · no equipment', 'Just the floor and a wall: no towel, door, chair or dumbbells', all.filter(p => p.group === 'bare'), false)}`;
   }
 
   function setsEditor(S, it, i, running) {
