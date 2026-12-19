@@ -339,10 +339,13 @@ const App = (() => {
     },
     'prog-dup'(b) {                                                    // also "copy a ready-made program to mine"
       const p = _prog(b.dataset.id);
-      const copy = { id: 'p_' + Date.now(), name: p.ready ? p.name : p.name + ' (copy)', lastDone: null, items: JSON.parse(JSON.stringify(p.items)) };
+      const copy = { id: 'p_' + Date.now(), name: (p.name + ' (copy)').slice(0, 40), lastDone: null, items: JSON.parse(JSON.stringify(p.items)) };
       ctx.S.programs.push(copy);
       ctx.prog = { mode: 'edit', id: copy.id };
       _saveRerender();
+      scrollTo({ top: 0 });
+      P.toast('Copied. Rename it and change what you like.');
+      setTimeout(() => { const i = document.getElementById('prog-name'); if (i) { i.focus(); i.select(); } });
     },
     'coach-open'(b) {
       const p = b.dataset.id && _prog(b.dataset.id);

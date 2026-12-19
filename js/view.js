@@ -251,7 +251,7 @@
       <div class="strip">${p.items.slice(0, 6).map(it => { const x = P.ex(S, it.exerciseId); return x ? pic(x) : ''; }).join('')}${p.items.length > 6 ? `<span class="more">+${p.items.length - 6}</span>` : ''}</div>
       ${st.trains.length ? `<span class="muted" style="font-size:13px">Trains ${st.trains.map(f => f.fading ? `<span class="warn">${f.name}</span>` : f.name).join(', ')}</span>` : ''}
       <div class="row"><button class="btn btn--plum" data-action="coach-open" data-id="${p.id}" title="Add to today (if needed) and start the guided workout">▶ Start</button><button class="btn ${added ? 'btn--soft' : 'btn--line'}" style="flex:1" data-action="prog-add" data-id="${p.id}">${added ? 'In today ✓ · add again' : 'Add to today'}</button>
-        ${p.ready ? `<button class="btn btn--line" data-action="prog-dup" data-id="${p.id}" title="Copy to my programs to change it">Copy</button>` : `<button class="btn btn--line" data-action="prog-edit" data-id="${p.id}">Edit</button>`}</div>
+        <button class="btn btn--line" data-action="prog-dup" data-id="${p.id}" title="Make a new program from this one and change it">Copy</button></div>
     </article>`;
   }
 
@@ -262,6 +262,7 @@
       <div class="list">${list.map(p => progCard(S, p)).join('')}</div></details>`;
     return `<div class="spread" style="margin-top:18px"><h2>Ready-made</h2></div>
       ${group('Burn calories', 'kcal estimated for a ~75 kg person', all.filter(p => p.group === 'burn'), true)}
+      ${group('Full body', 'Every muscle in one session, 30–60 min · dumbbells', all.filter(p => p.group === 'full'), true)}
       ${group('10 minutes per muscle', 'HIIT and strength, one muscle at a time', all.filter(p => p.group === 'part'), false)}`;
   }
 

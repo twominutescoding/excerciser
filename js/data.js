@@ -389,7 +389,7 @@ const DATA = (() => {
   })));
 
   // ── Ready-made programs ── read-only templates; items: [exerciseId, ...sets]
-  // group 'burn': sets scale to the user's body mass to hit kcal (base sets ≈ 75 kg); group 'part': ~10 min per muscle (part = body part id)
+  // group 'burn': sets scale to the user's body mass to hit kcal (base sets ≈ 75 kg); group 'full': every muscle in 30–60 min; group 'part': ~10 min per muscle (part = body part id)
   const READY_PROGRAMS = [
     { id: 'r_burn50', group: 'burn', kcal: 50, name: 'Burn 50 kcal', style: 'Quick HIIT', minutes: 7, items: [
       ['jumping_jacks', 40], ['burpees', 10], ['jump_squats', 15], ['mountain_climb', 30], ['high_knees', 1]] },
@@ -403,6 +403,11 @@ const DATA = (() => {
 
     { id: 'r_burn500', group: 'burn', kcal: 500, name: 'Burn 500 kcal', style: 'Run + rope + strength', minutes: 55, items: [
       ['jumping_jacks', 50], ['running', 25], ['jump_rope', 3, 3], ['squats', 20, 20, 20], ['pushups', 15, 15, 15], ['burpees', 12, 12], ['walking_lunges', 20, 20], ['plank', 1, 1]] },
+
+    { id: 'r_fullbody', group: 'full', name: 'Full body · 45 min', style: 'Strength + HIIT', minutes: 45, items: [
+      ['jumping_jacks', 50], ['inchworm', 8], ['db_goblet_squat', 12, 12, 10], ['db_romanian_deadlift', 12, 12, 10], ['pushups', 15, 12, 10],
+      ['db_one_arm_row', 12, 12, 12], ['db_shoulder_press', 12, 10, 10], ['db_rear_lunge', 12, 12], ['db_bicep_curl', 12, 10], ['dips_chair', 12, 12],
+      ['calf_raises', 25, 25], ['mountain_climb', 30, 30], ['bicycle_crunch', 30, 30], ['plank', 1, 1], ['burpees', 10]] },
 
     { id: 'r_chest', group: 'part', part: 'chest', name: 'Chest in 10', style: 'Strength', minutes: 10, items: [
       ['pushups', 15, 12, 10], ['wide_pushups', 12, 10], ['decline_pushups', 10, 8], ['db_flyes', 12, 12]] },
