@@ -289,6 +289,7 @@
       <div class="spread"><button class="btn btn--line btn--sm" data-action="prog-list">← Workout</button>
         <span class="row" style="gap:4px"><button class="btn btn--line btn--sm" data-action="prog-dup" data-id="${p.id}">Duplicate</button><button class="btn btn--line btn--sm" style="color:var(--bad)" data-action="prog-del" data-id="${p.id}">Delete</button></span></div>
       <input id="prog-name" class="field namefield" value="${e(p.name)}" maxlength="40" aria-label="Program name">
+      <label class="c-music"><span>Music in the guided workout</span><select id="prog-music" class="field">${[['off', 'Off'], ...Music.TRACKS.map(t => [t.id, `${t.name} · ${t.mood} · ${t.bpm} bpm`])].map(([k, l]) => `<option value="${k}" ${P.musicFor(S, p.id) === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
       <span class="muted" style="font-size:13px">Plan the sets here. “Add to today” copies them into today's workout, where you tick them off.</span>
       <div class="list">${p.items.map((it, i) => {
         const x = P.ex(S, it.exerciseId);

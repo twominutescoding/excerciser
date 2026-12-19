@@ -234,8 +234,21 @@ const P = (() => {
 
   // ── Duration: the guided workout's model (Coach), work per set at the exercise's pace + the user's rests ──
   // sets are plain numbers (programs) or { v, km, done } (today); open = only the unticked ones
-  const COACH_DEF = { restSet: 45, restEx: 75, prep: 5, tempo: true, voice: true, sound: true };
-  const coachCfg = s => ({ ...COACH_DEF, ...(s.coach || {}) });
+  const COACH_DEF = { restSet: 45, restEx: 75, prep: 5, tempo: true, voice: true, sound: true, music: 'sunrise', musicVol: 0.35 };
+  const coachCfg = s => ({ ...COACH_DEF, ...(s.coach || {}), musicFor: { ...((s.coach || {}).musicFor || {}) } });
+  // Background music per program: own programs keep it on the program (copies take it along),
+  // ready-made ones in coach.musicFor; anything else uses the default track. 'off' = silence.
+  function musicFor(s, pid) {
+    const p = pid && program(s, pid), c = coachCfg(s);
+    return (p && !p.ready && p.music) || (pid && c.musicFor[pid]) || c.music;
+  }
+  function setMusicFor(s, pid, v) {
+    const p = pid && program(s, pid);
+    s.coach = coachCfg(s);
+    if (p && !p.ready) p.music = v;
+    else if (pid) s.coach.musicFor[pid] = v;
+    else s.coach.music = v;
+  }
   const repSec = (s, x) => (coachCfg(s).pace || {})[x.id] || x.sec || 3;
   function durationSec(s, items, open) {
     const c = coachCfg(s), q = [];
@@ -630,7 +643,7 @@ const P = (() => {
     rollback, deleteLogSet, deleteDay, logSetsOf,
     weekly: s => Engine.weeklyQuests(s),
     deleteCustom: (s, id) => Store.deleteCustomExercise(s, id),
-    defaultSets, splitAmount, sumSets, programStats, COACH_DEF, coachCfg, repSec, durationSec, durationMin, migratePrograms, program, ready, body, dayEnergy, setDaily, dailyDates, migrateCardio,
+    defaultSets, splitAmount, sumSets, programStats, COACH_DEF, coachCfg, musicFor, setMusicFor, repSec, durationSec, durationMin, migratePrograms, program, ready, body, dayEnergy, setDaily, dailyDates, migrateCardio,
     kcal: (s, x) => Engine.kcalPerUnit(s, x), cardioWeek: s => Engine.cardioWeek(s), kcalMin: (s, x) => Engine.kcalPerMin(s, x),
     ensureToday, addToToday, addProgramToToday, logSets, unlogSets, forgetLogged, todayStats,
     radarSVG, toast, confirmDialog, timer, mmss, fmtDate, unitLabel, starterPrograms,

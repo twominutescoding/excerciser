@@ -358,7 +358,7 @@ const App = (() => {
         Store.save(ctx.S);
         _go('today');
       }
-      Coach.open(ctx.S);
+      Coach.open(ctx.S, p && p.id);
     },
     'prog-add'(b) {
       const p = _prog(b.dataset.id);
@@ -451,6 +451,7 @@ const App = (() => {
       if (t.id === 'watch-steps' || t.id === 'watch-total') V.renderWatchPreview(ctx, { steps: document.getElementById('watch-steps').value, total: document.getElementById('watch-total').value });
       if (t.id === 'watch-date' && t.value && t.value <= Store.today()) V.openWatch(ctx, t.value);
       if (t.id === 'pick-search') { ctx.pick.query = t.value; V.renderPickList(ctx); }
+      if (t.id === 'prog-music') { P.setMusicFor(ctx.S, ctx.prog.id, t.value); Store.save(ctx.S); }
       if (t.id === 'prog-name') { const p = _prog(ctx.prog.id); if (p) { p.name = t.value.slice(0, 40) || 'Untitled'; Store.save(ctx.S); } }
       if (t.dataset.runKm) {
         const [i, k] = t.dataset.runKm.split(':').map(Number), st = _target().items[i].sets[k];

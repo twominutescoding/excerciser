@@ -6,7 +6,7 @@
    Signals: WebAudio beeps, vibration and spoken cues (speechSynthesis). The screen stays on (Wake Lock).
    Every finished set is logged at once through P.logSets, exactly like ticking it in Today. */
 const Coach = (() => {
-  let S = null, el = null, cfg = null;
+  let S = null, el = null, cfg = null, pid = null;
   let queue = [], q = 0, phase = 'intro', clock = null, ticker = null, wake = null;
   let total = { start: 0, paused: 0 }, pausedAt = 0, lastWhole = -1, reps = 0, target = 0, log = [];
 
@@ -19,6 +19,7 @@ const Coach = (() => {
   let ac = null;
   function tone(freq, dur, at = 0, vol = 0.25) {
     if (!cfg.sound || !ac) return;
+    if (ac.state !== 'running') ac.resume();
     const t = ac.currentTime + at, o = ac.createOscillator(), g = ac.createGain();
     o.type = 'sine'; o.frequency.value = freq;
     g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
@@ -26,7 +27,7 @@ const Coach = (() => {
   }
   const vib = p => { try { navigator.vibrate && navigator.vibrate(p); } catch (e) {} };
   const sig = {
-    tick: () => tone(1200, 0.05, 0, 0.12),
+    tick: () => { tone(1000, 0.09, 0, 0.5); tone(2000, 0.05, 0, 0.2); vib(30); },
     count: () => tone(880, 0.12),
     go: () => { tone(1320, 0.35, 0, 0.3); vib(250); },
     done: () => { tone(660, 0.15); tone(990, 0.3, 0.16); vib([120, 80, 120]); },
@@ -35,8 +36,38 @@ const Coach = (() => {
   };
   function say(text) {
     if (!cfg.voice || !window.speechSynthesis) return;
-    try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.lang = 'en-GB'; u.rate = 1.05; speechSynthesis.speak(u); } catch (e) {}
+    try {
+      speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text); u.lang = 'en-GB'; u.rate = 1.05;
+      Music.duck(true); u.onend = u.onerror = () => Music.duck(false);
+      speechSynthesis.speak(u);
+    } catch (e) {}
   }
+  // Audio on: an AudioContext started by a tap, and the page's audio session set to "playback" so beeps and
+  // music are heard like media (iOS otherwise mutes Web Audio with the silent switch while speech still plays).
+  // Older iOS: a silent looping <audio> element switches the session the same way.
+  let silent = null;
+  function audioOn() {
+    try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); } catch (e) { ac = null; }
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
+    try {
+      if (!silent) {
+        const n = 8000, b = new DataView(new ArrayBuffer(44 + n));
+        [[0, 'RIFF'], [8, 'WAVE'], [12, 'fmt '], [36, 'data']].forEach(([o, t]) => [...t].forEach((c, i) => b.setUint8(o + i, c.charCodeAt(0))));
+        b.setUint32(4, 36 + n, true); b.setUint32(16, 16, true); b.setUint16(20, 1, true); b.setUint16(22, 1, true);
+        b.setUint32(24, 8000, true); b.setUint32(28, 8000, true); b.setUint16(32, 1, true); b.setUint16(34, 8, true); b.setUint32(40, n, true);
+        for (let i = 0; i < n; i++) b.setUint8(44 + i, 128);
+        silent = new Audio(URL.createObjectURL(new Blob([b], { type: 'audio/wav' })));
+        silent.loop = true; silent.setAttribute('playsinline', '');
+      }
+      silent.play().catch(() => {});
+    } catch (e) {}
+  }
+  const track = () => P.musicFor(S, pid);
+  const musicOn = () => { if (ac && track() !== 'off') Music.start(ac, track(), cfg.musicVol); };
+  const musicOff = () => Music.stop();
+  const musicOptions = cur => `<option value="off" ${cur === 'off' ? 'selected' : ''}>Off</option>` +
+    Music.TRACKS.map(t => `<option value="${t.id}" ${cur === t.id ? 'selected' : ''}>${t.name} · ${t.mood} · ${t.bpm} bpm</option>`).join('');
   async function keepAwake(on) {
     try {
       if (on && 'wakeLock' in navigator && !wake) { wake = await navigator.wakeLock.request('screen'); wake.addEventListener('release', () => { wake = null; }); }
@@ -75,11 +106,13 @@ const Coach = (() => {
     if (!clock || clock.paused) return;
     clock.paused = true; clock.pausedAt = now(); pausedAt = now();
     try { speechSynthesis.cancel(); } catch (e) {}
+    musicOff();
     render();
   }
   function resume() {
     if (!clock || !clock.paused) return;
     const d = now() - clock.pausedAt; clock.off += d; total.paused += d; clock.paused = false; pausedAt = 0;
+    audioOn(); musicOn();
     render();
   }
 
@@ -119,6 +152,7 @@ const Coach = (() => {
   }
   function end() {
     phase = 'end'; clearInterval(ticker); ticker = null; pausedAt = now();
+    musicOff();
     sig.done(); say('Workout complete. Well done.');
     keepAwake(false);
     App.rerender();
@@ -129,6 +163,10 @@ const Coach = (() => {
     if (!clock || clock.paused) return;
     const t = elapsed(), whole = Math.floor(t);
     updateClock();
+    if (phase === 'work' && !clock.len && cfg.tempo && exOf(cur()).unit === 'reps') {   // tempo: one beep per rep, at any pace
+      const n = Math.floor(t / secPerRep(exOf(cur())));
+      if (n > reps) { reps = n; if (reps < target) sig.tick(); updateClock(); if (reps >= target) return finishSet(false); }
+    }
     if (whole === lastWhole) return;
     lastWhole = whole;
     if (phase === 'prep' || phase === 'rest') {
@@ -145,10 +183,6 @@ const Coach = (() => {
       if (left <= 3 && left > 0) sig.count();
       if (left <= 0) finishSet(false);
       return;
-    }
-    if (x.unit === 'reps' && cfg.tempo) {                // tempo: one beep per rep
-      const n = Math.floor(t / secPerRep(x));
-      if (n > reps) { reps = n; if (reps < target) sig.tick(); updateClock(); if (reps >= target) finishSet(false); }
     }
   }
 
@@ -175,12 +209,14 @@ const Coach = (() => {
   }
   const pic = x => { const m = P.media(x.id); return m ? `<img src="${m.gif}" alt="">` : `<span class="ph">${esc(x.name[0])}</span>`; };
   const stepper = (key, label, step) => `<div class="c-step"><span>${label}</span><button data-c="cfg-dec" data-key="${key}" data-step="${step}" aria-label="Less">−</button><b class="mono">${cfg[key]}s</b><button data-c="cfg-inc" data-key="${key}" data-step="${step}" aria-label="More">+</button></div>`;
+  const volStepper = () => `<div class="c-step"><span>Music volume</span><button data-c="vol-dec" aria-label="Quieter">−</button><b class="mono">${Math.round(cfg.musicVol * 100)}%</b><button data-c="vol-inc" aria-label="Louder">+</button></div>`;
   const toggle = (key, label) => `<button class="chip" data-c="cfg-toggle" data-key="${key}" aria-pressed="${!!cfg[key]}">${label}</button>`;
 
   function render() {
     if (!el) return;
     const head = `<div class="c-head"><span class="eyebrow">${phase === 'intro' ? 'Guided workout' : phase === 'end' ? 'Finished' : `Set ${Math.min(q + 1, queue.length)} / ${queue.length}`}</span>
       ${phase !== 'intro' && phase !== 'end' ? `<span class="mono" id="c-total">${P.mmss(Math.floor(totalSec()))}</span>` : ''}
+      ${phase !== 'intro' && phase !== 'end' && track() !== 'off' ? `<button class="x" data-c="music-toggle" aria-pressed="${!!Music.playing}" aria-label="${Music.playing ? 'Mute music' : 'Play music'}" title="Music">${Music.playing ? '♪' : '♪̸'}</button>` : ''}
       <button class="x" data-c="close" aria-label="Close">×</button></div>
       ${phase !== 'intro' && phase !== 'end' ? `<span class="meter"><i style="width:${q / queue.length * 100}%;background:var(--plum)"></i></span>` : ''}`;
     let body = '';
@@ -192,6 +228,8 @@ const Coach = (() => {
         <div class="c-list">${groups.map(g => `<div class="c-row">${pic(g.x)}<span><b>${esc(g.x.name)}</b><small class="muted">${g.sets.map(st => unitTxt(g.x, st)).join(' · ')}${g.x.unit === 'reps' && cfg.tempo ? ` · ${secPerRep(g.x)} s/rep` : ''}</small></span></div>`).join('')}</div>
         <div class="panel c-cfg">${stepper('restSet', 'Rest between sets', 15)}${stepper('restEx', 'Rest between exercises', 15)}${stepper('prep', 'Get ready', 5)}
           <div class="chips">${toggle('tempo', 'Rep tempo')}${toggle('sound', 'Beeps')}${toggle('voice', 'Voice')}</div>
+          <label class="c-music"><span>Music${pid ? ' for this program' : ''}</span><select id="c-music" class="field">${musicOptions(track())}</select></label>
+          ${track() !== 'off' ? volStepper() : ''}
           <span class="muted" style="font-size:12px">Rep tempo beeps once per rep at the exercise's usual pace and finishes the set at the target. Without it a stopwatch runs and you tap Done.</span></div>
         <button class="btn btn--plum c-main" data-c="go">Start</button>`;
     } else if (phase === 'end') {
@@ -230,6 +268,11 @@ const Coach = (() => {
     const a = b.dataset.c, key = b.dataset.key;
     if (a === 'cfg-inc' || a === 'cfg-dec') { cfg[key] = Math.max(key === 'prep' ? 0 : 5, Math.min(300, cfg[key] + (a === 'cfg-inc' ? 1 : -1) * +b.dataset.step)); Store.save(S); return render(); }
     if (a === 'cfg-toggle') { cfg[key] = !cfg[key]; Store.save(S); return render(); }
+    if (a === 'vol-inc' || a === 'vol-dec') {
+      cfg.musicVol = Math.max(0.05, Math.min(1, Math.round((cfg.musicVol + (a === 'vol-inc' ? 0.05 : -0.05)) * 100) / 100));
+      Music.setVolume(cfg.musicVol); Store.save(S); return render();
+    }
+    if (a === 'music-toggle') { Music.playing ? musicOff() : (audioOn(), musicOn()); return render(); }
     if (a === 'go') return go();
     if (a === 'close') return close();
     if (a === 'pause') return pause();
@@ -247,20 +290,28 @@ const Coach = (() => {
     if (a === 't-inc' || a === 't-dec') { target = Math.max(1, target + (a === 't-inc' ? 1 : -1)); render(); }
   }
 
+  function onChange(e) {
+    if (e.target.id !== 'c-music') return;
+    P.setMusicFor(S, pid, e.target.value); cfg = settings();
+    Store.save(S); render();
+  }
+
   function go() {
-    try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); } catch (e) { ac = null; }
+    audioOn(); musicOn();
     keepAwake(true);
     total = { start: now(), paused: 0 }; pausedAt = 0; q = 0; log = [];
     clearInterval(ticker); ticker = setInterval(tick, 100);
     if (cfg.prep) prep(); else work();
   }
 
-  function open(state) {
+  function open(state, programId) {
     S = state; cfg = settings();
+    const ids = (S.activeRun && S.activeRun.programIds) || [];
+    pid = programId || ids[ids.length - 1] || null;
     buildQueue();
     if (!queue.length) return P.toast('Nothing left to do today. Add exercises first.', 'info');
     el = $('coach');
-    if (!el.dataset.bound) { el.addEventListener('click', onClick); el.dataset.bound = '1'; }
+    if (!el.dataset.bound) { el.addEventListener('click', onClick); el.addEventListener('change', onChange); el.dataset.bound = '1'; }
     phase = 'intro'; clock = null;
     el.hidden = false; document.body.classList.add('coaching');
     render();
@@ -271,6 +322,7 @@ const Coach = (() => {
     const finish = () => {
       clearInterval(ticker); ticker = null; clock = null; phase = 'intro';
       try { speechSynthesis.cancel(); } catch (e) {}
+      musicOff(); if (silent) silent.pause();
       keepAwake(false);
       el.hidden = true; document.body.classList.remove('coaching');
       App.rerender();
