@@ -263,7 +263,7 @@
       <div class="list">${list.map(p => progCard(S, p)).join('')}</div></details>`;
     return `<div class="spread" style="margin-top:18px"><h2>Ready-made</h2></div>
       ${group('Burn calories', 'kcal estimated for a ~75 kg person', all.filter(p => p.group === 'burn'), true)}
-      ${group('Full body', 'Every muscle in one session, 30–60 min · dumbbells', all.filter(p => p.group === 'full'), true)}
+      ${group('Full body', 'Every muscle in one session, 30–60 min · with dumbbells or no equipment', all.filter(p => p.group === 'full'), true)}
       ${group('10 minutes per muscle', 'HIIT and strength, one muscle at a time', all.filter(p => p.group === 'part'), false)}
       ${group('10 minutes per muscle · no equipment', 'Just the floor and a wall: no towel, door, chair or dumbbells', all.filter(p => p.group === 'bare'), false)}`;
   }

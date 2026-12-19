@@ -408,6 +408,10 @@ const DATA = (() => {
       ['jumping_jacks', 50], ['inchworm', 8], ['db_goblet_squat', 12, 12, 10], ['db_romanian_deadlift', 12, 12, 10], ['pushups', 15, 12, 10],
       ['db_one_arm_row', 12, 12, 12], ['db_shoulder_press', 12, 10, 10], ['db_rear_lunge', 12, 12], ['db_bicep_curl', 12, 10], ['dips_chair', 12, 12],
       ['calf_raises', 25, 25], ['mountain_climb', 30, 30], ['bicycle_crunch', 30, 30], ['plank', 1, 1], ['burpees', 10]] },
+    { id: 'r_fullbody_bare', group: 'full', name: 'Full body · 45 min · no gear', style: 'Strength + HIIT', minutes: 45, items: [
+      ['jumping_jacks', 50], ['inchworm', 8], ['squats', 20, 20, 15], ['pushups', 15, 12, 10], ['walking_lunges', 20, 20],
+      ['reverse_pushups', 12, 12, 12], ['single_leg_bridge', 12, 12], ['pike_pushups', 10, 8], ['leg_biceps_curl', 12, 12], ['floor_dips', 15, 12],
+      ['calf_raises', 25, 25], ['mountain_climb', 30, 30], ['bicycle_crunch', 30, 30], ['plank', 1, 1], ['burpees', 10, 10]] },
 
     { id: 'r_chest', group: 'part', part: 'chest', name: 'Chest in 10', style: 'Strength', minutes: 10, items: [
       ['pushups', 15, 12, 10], ['wide_pushups', 12, 10], ['decline_pushups', 10, 8], ['db_flyes', 12, 12]] },
