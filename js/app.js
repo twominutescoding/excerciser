@@ -248,7 +248,12 @@ const App = (() => {
     'ex-done'(b) {
       const i = +b.dataset.idx, it = ctx.S.activeRun.items[i];
       const refs = it.sets.map((_, k) => [i, k]);
-      if (it.sets.every(x => x.done)) { _reverted(P.unlogSets(ctx.S, refs)); return rerender(); }
+      if (it.sets.every(x => x.done)) {                              // untick all: logged sets, so ask first
+        return P.confirmDialog(`<strong>Untick all ${it.sets.length} sets of ${P.esc(P.ex(ctx.S, it.exerciseId).name)}?</strong><p>They are already logged. Their XP and kcal are taken back.</p>`, () => {
+          _reverted(P.unlogSets(ctx.S, refs));
+          rerender();
+        });
+      }
       const res = P.logSets(ctx.S, refs);
       if (!res.ok) return P.toast(res.msg, 'info');
       rerender();
@@ -281,9 +286,12 @@ const App = (() => {
       const i = +b.dataset.idx, it = _target().items[i];
       if (it.sets.length < 2) return;
       const k = it.sets.length - 1;
-      if (!_editing() && it.sets[k].done) _reverted(P.unlogSets(ctx.S, [[i, k]]));
-      it.sets.pop();
-      _saveRerender();
+      if (_editing() || !it.sets[k].done) { it.sets.pop(); return _saveRerender(); }
+      P.confirmDialog(`<strong>Delete set ${k + 1} of ${P.esc(P.ex(ctx.S, it.exerciseId).name)}?</strong><p>It is already done and logged. Its XP and kcal are taken back.</p>`, () => {
+        _reverted(P.unlogSets(ctx.S, [[i, k]]));
+        it.sets.pop();
+        _saveRerender();
+      });
     },
     'today-save'() {
       const run = ctx.S.activeRun;
