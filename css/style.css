@@ -319,6 +319,9 @@ body.coaching .tabbar, body.coaching .rest { display: none; }
 .c-main { padding: 16px; font-size: 18px; }
 .c-music { display: grid; gap: 4px; font-size: 14px; }
 .c-music select { padding: 10px 12px; }
+.c-musicrow { display: flex; gap: 6px; }
+.c-musicrow select { flex: 1; min-width: 0; }
+.mrow { grid-template-columns: 44px 1fr auto; }
 .c-stage { display: grid; gap: 14px; justify-items: center; text-align: center; padding: 8px 0; }
 .c-label { font: 800 22px var(--display); text-transform: uppercase; letter-spacing: .04em; }
 .c-clock { position: relative; width: min(72vw, 280px); aspect-ratio: 1; }

@@ -320,6 +320,19 @@ const App = (() => {
     'today-log'(b) { _sheetToToday(b.dataset.id, true); },
 
     // ── Programs (templates) ──
+    // ── Music: listen to the loops and pick one per program (data-id) or the default (no id) ──
+    'music-open'(b) { ctx.music = b.dataset.id || null; V.openMusic(ctx); },
+    'music-play'(b) {
+      const id = b.dataset.track;
+      Music.playing === id ? Music.stop() : Music.preview(id, P.coachCfg(ctx.S).musicVol);
+      V.openMusic(ctx);
+    },
+    'music-use'(b) {
+      P.setMusicFor(ctx.S, ctx.music, b.dataset.track);
+      Store.save(ctx.S);
+      V.openMusic(ctx);
+      rerender();
+    },
     'prog-new'() {
       const p = _newProgram();
       ctx.S.programs.push(p);
@@ -429,8 +442,8 @@ const App = (() => {
 
   function _bind() {
     document.addEventListener('click', e => {
-      if (e.target.matches('[data-dismiss]') && e.target.id !== 'confirm') { e.target.hidden = true; return; }
-      if (e.target.closest('[data-close]')) e.target.closest('[data-dismiss]').hidden = true;
+      if (e.target.matches('[data-dismiss]') && e.target.id !== 'confirm') { e.target.hidden = true; Music.stopPreview(); return; }
+      if (e.target.closest('[data-close]')) { e.target.closest('[data-dismiss]').hidden = true; Music.stopPreview(); }
       const b = e.target.closest('[data-action]');
       if (!b || b.disabled) return;
       if (ctx.S && ctx.S.activeRun && ctx.S.activeRun !== P.ensureToday(ctx.S)) { Store.save(ctx.S); return rerender(); }   // past midnight: a new day, a new workout
@@ -472,7 +485,7 @@ const App = (() => {
     });
     document.addEventListener('keydown', e => {
       if (e.key === 'Enter' && e.target.id === 'hero-name') actions.start();
-      if (e.key === 'Escape') document.querySelectorAll('[data-dismiss]').forEach(el => { el.hidden = true; });
+      if (e.key === 'Escape') { document.querySelectorAll('[data-dismiss]').forEach(el => { el.hidden = true; }); Music.stopPreview(); }
     });
     let prev = 0;
     P.timer.onChange((left, total) => {

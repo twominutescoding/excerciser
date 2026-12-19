@@ -48,7 +48,7 @@ const Coach = (() => {
   // Older iOS: a silent looping <audio> element switches the session the same way.
   let silent = null;
   function audioOn() {
-    try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); } catch (e) { ac = null; }
+    ac = Music.ctx();
     try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
     try {
       if (!silent) {
@@ -228,7 +228,7 @@ const Coach = (() => {
         <div class="c-list">${groups.map(g => `<div class="c-row">${pic(g.x)}<span><b>${esc(g.x.name)}</b><small class="muted">${g.sets.map(st => unitTxt(g.x, st)).join(' · ')}${g.x.unit === 'reps' && cfg.tempo ? ` · ${secPerRep(g.x)} s/rep` : ''}</small></span></div>`).join('')}</div>
         <div class="panel c-cfg">${stepper('restSet', 'Rest between sets', 15)}${stepper('restEx', 'Rest between exercises', 15)}${stepper('prep', 'Get ready', 5)}
           <div class="chips">${toggle('tempo', 'Rep tempo')}${toggle('sound', 'Beeps')}${toggle('voice', 'Voice')}</div>
-          <label class="c-music"><span>Music${pid ? ' for this program' : ''}</span><select id="c-music" class="field">${musicOptions(track())}</select></label>
+          <label class="c-music"><span>Music${pid ? ' for this program' : ''}</span><span class="c-musicrow"><select id="c-music" class="field">${musicOptions(track())}</select>${track() !== 'off' ? `<button class="btn btn--line" data-c="music-preview" aria-pressed="${Music.playing === track()}">${Music.playing === track() ? '■ Stop' : '▶ Listen'}</button>` : ''}</span></label>
           ${track() !== 'off' ? volStepper() : ''}
           <span class="muted" style="font-size:12px">Rep tempo beeps once per rep at the exercise's usual pace and finishes the set at the target. Without it a stopwatch runs and you tap Done.</span></div>
         <button class="btn btn--plum c-main" data-c="go">Start</button>`;
@@ -272,6 +272,7 @@ const Coach = (() => {
       cfg.musicVol = Math.max(0.05, Math.min(1, Math.round((cfg.musicVol + (a === 'vol-inc' ? 0.05 : -0.05)) * 100) / 100));
       Music.setVolume(cfg.musicVol); Store.save(S); return render();
     }
+    if (a === 'music-preview') { Music.playing === track() ? Music.stop() : (audioOn(), Music.preview(track(), cfg.musicVol)); return render(); }
     if (a === 'music-toggle') { Music.playing ? musicOff() : (audioOn(), musicOn()); return render(); }
     if (a === 'go') return go();
     if (a === 'close') return close();
@@ -293,6 +294,7 @@ const Coach = (() => {
   function onChange(e) {
     if (e.target.id !== 'c-music') return;
     P.setMusicFor(S, pid, e.target.value); cfg = settings();
+    if (Music.playing) { Music.stop(); if (track() !== 'off') Music.preview(track(), cfg.musicVol); }   // keep listening, to the new pick
     Store.save(S); render();
   }
 

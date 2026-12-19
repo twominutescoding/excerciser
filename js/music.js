@@ -87,6 +87,17 @@ const Music = (() => {
     for (let i = 0; i < ch.length; i++) ch[i] = Math.random() * 2 - 1;
   }
 
+  // The page's AudioContext (created on a tap; the Coach uses the same one)
+  function ctx() {
+    try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state !== 'running') ac.resume(); } catch (e) { return null; }
+    return ac;
+  }
+  // Listening before choosing: same loop, stopped by stopPreview() (sheet closed) or by the workout starting
+  let previewing = false;
+  function preview(id, volume) { start(ctx(), id, volume); previewing = !!track; }
+  function stopPreview() { if (previewing) stop(); }
+  const name = id => (TRACKS.find(t => t.id === id) || { name: 'Off' }).name;
+
   function start(ctx, id, volume) {
     stop();
     const t = TRACKS.find(x => x.id === id);
@@ -98,7 +109,7 @@ const Music = (() => {
     timer = setInterval(schedule, 50);
   }
   function stop() {
-    clearInterval(timer); timer = null; track = null;
+    clearInterval(timer); timer = null; track = null; previewing = false;
   }
   function setVolume(v) {
     vol = v == null ? vol : v;
@@ -108,5 +119,5 @@ const Music = (() => {
     if (duckG) duckG.gain.setTargetAtTime(on ? 0.35 : 1, ac.currentTime, 0.15);
   }
 
-  return { TRACKS, start, stop, setVolume, duck, get playing() { return track && track.id; } };
+  return { TRACKS, ctx, start, stop, preview, stopPreview, name, setVolume, duck, get playing() { return track && track.id; } };
 })();

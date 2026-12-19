@@ -234,7 +234,7 @@
   function progList(ctx) {
     const S = ctx.S;
     return `
-      <div class="spread" style="margin-top:18px"><h2>Programs</h2><button class="btn btn--plum btn--sm" data-action="prog-new">+ New program</button></div>
+      <div class="spread" style="margin-top:18px"><h2>Programs</h2><span class="row" style="gap:6px"><button class="btn btn--line btn--sm" data-action="music-open" title="Listen to the workout music">♪ Music</button><button class="btn btn--plum btn--sm" data-action="prog-new">+ New program</button></span></div>
       <span class="muted" style="font-size:13px">Templates with planned sets. “Add to today” copies them into today's workout.</span>
       ${S.programs.map(p => progCard(S, p)).join('') || `<div class="panel"><span class="muted">No programs yet. Create one, e.g. "Monday", add exercises and plan the sets.</span></div>`}`;
   }
@@ -250,6 +250,7 @@
         <span class="muted" style="font-size:13px">${meta}</span></div>
         ${p.ready ? '' : `<button class="x" data-action="prog-edit" data-id="${p.id}" aria-label="Edit ${e(p.name)}" title="Edit">✎</button>`}</div>
       <div class="strip">${p.items.slice(0, 6).map(it => { const x = P.ex(S, it.exerciseId); return x ? pic(x) : ''; }).join('')}${p.items.length > 6 ? `<span class="more">+${p.items.length - 6}</span>` : ''}</div>
+      <div class="row" style="gap:6px"><button class="chip" data-action="music-open" data-id="${p.id}" title="Listen and choose the music for this program">♪ ${e(Music.name(P.musicFor(S, p.id)))}</button></div>
       ${st.trains.length ? `<span class="muted" style="font-size:13px">Trains ${st.trains.map(f => f.fading ? `<span class="warn">${f.name}</span>` : f.name).join(', ')}</span>` : ''}
       <div class="row"><button class="btn btn--plum" data-action="coach-open" data-id="${p.id}" title="Add to today (if needed) and start the guided workout">▶ Start</button><button class="btn ${added ? 'btn--soft' : 'btn--line'}" style="flex:1" data-action="prog-add" data-id="${p.id}">${added ? 'In today ✓ · add again' : 'Add to today'}</button>
         <button class="btn btn--line" data-action="prog-dup" data-id="${p.id}" title="Make a new program from this one and change it">Copy</button></div>
@@ -289,7 +290,7 @@
       <div class="spread"><button class="btn btn--line btn--sm" data-action="prog-list">← Workout</button>
         <span class="row" style="gap:4px"><button class="btn btn--line btn--sm" data-action="prog-dup" data-id="${p.id}">Duplicate</button><button class="btn btn--line btn--sm" style="color:var(--bad)" data-action="prog-del" data-id="${p.id}">Delete</button></span></div>
       <input id="prog-name" class="field namefield" value="${e(p.name)}" maxlength="40" aria-label="Program name">
-      <label class="c-music"><span>Music in the guided workout</span><select id="prog-music" class="field">${[['off', 'Off'], ...Music.TRACKS.map(t => [t.id, `${t.name} · ${t.mood} · ${t.bpm} bpm`])].map(([k, l]) => `<option value="${k}" ${P.musicFor(S, p.id) === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+      <label class="c-music"><span>Music in the guided workout</span><span class="c-musicrow"><select id="prog-music" class="field">${[['off', 'Off'], ...Music.TRACKS.map(t => [t.id, `${t.name} · ${t.mood} · ${t.bpm} bpm`])].map(([k, l]) => `<option value="${k}" ${P.musicFor(S, p.id) === k ? 'selected' : ''}>${l}</option>`).join('')}</select><button class="btn btn--line" data-action="music-open" data-id="${p.id}">▶ Listen</button></span></label>
       <span class="muted" style="font-size:13px">Plan the sets here. “Add to today” copies them into today's workout, where you tick them off.</span>
       <div class="list">${p.items.map((it, i) => {
         const x = P.ex(S, it.exerciseId);
@@ -540,6 +541,19 @@
         ${m ? `<h3>How to do it</h3><ol class="steps">${m.steps.map(s => `<li>${e(s)}</li>`).join('')}</ol><p class="credit">Animation © <a href="https://gymvisual.com/" target="_blank" rel="noopener">Gym visual</a></p>` : ''}
         ${todayPanel(ctx, x)}
         ${addTo(ctx, x)}`;
+      $('sheet').hidden = false;
+    },
+    // Music sheet: every loop with ▶ to listen; "Use" sets it for the program it was opened from (or the default)
+    openMusic(ctx) {
+      const S = ctx.S, p = ctx.music && P.program(S, ctx.music), cur = P.musicFor(S, ctx.music);
+      const row = (id, name, sub) => `<div class="lrow mrow ${cur === id ? 'on' : ''}">
+          ${id === 'off' ? '<span class="round" aria-hidden="true">–</span>' : `<button class="round" data-action="music-play" data-track="${id}" aria-pressed="${Music.playing === id}" aria-label="${Music.playing === id ? 'Stop' : 'Listen to'} ${e(name)}">${Music.playing === id ? '■' : '▶'}</button>`}
+          <div style="min-width:0"><b>${e(name)}</b><small>${sub}</small></div>
+          <button class="btn btn--sm ${cur === id ? 'btn--plum' : 'btn--line'}" data-action="music-use" data-track="${id}">${cur === id ? 'In use ✓' : 'Use'}</button></div>`;
+      $('sheet-body').innerHTML = `<div class="grab"></div>
+        <div class="spread"><h2>Music</h2><button class="x" data-close aria-label="Close">×</button></div>
+        <span class="muted" style="font-size:13px">${p ? `For <b>${e(p.name)}</b>. Plays in the guided workout, quieter while the voice speaks.` : 'Default for guided workouts whose program has no music of its own. Tap ♪ on a program card to choose per program.'}</span>
+        <div class="list">${Music.TRACKS.map(t => row(t.id, t.name, `${e(t.mood)} · ${t.bpm} bpm`)).join('')}${row('off', 'Off', 'No music, just beeps and voice')}</div>`;
       $('sheet').hidden = false;
     },
     openAddTo(ctx, id) {
