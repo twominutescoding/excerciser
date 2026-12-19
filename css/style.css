@@ -353,3 +353,5 @@ body.coaching .tabbar, body.coaching .rest { display: none; }
 .heart-min .big { font: 800 26px/1.1 var(--display); }
 .heart-days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; height: 34px; align-items: end; }
 .heart-days i { display: block; background: var(--bad); border-radius: 3px; opacity: .75; }
+/* App version, always visible */
+.ver { position: fixed; top: calc(2px + env(safe-area-inset-top, 0px)); right: 6px; z-index: 60; font: 500 10px var(--mono); color: var(--mute); opacity: .7; pointer-events: none; }
