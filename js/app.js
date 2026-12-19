@@ -491,6 +491,26 @@ const App = (() => {
         V.renderPlan(ctx, { keepInputs: true });
       }
     });
+    // A done set edited (e.g. 8 reps instead of 10): log it again with the new amount once the field is left
+    document.addEventListener('change', e => {
+      const t = e.target, ref = t.dataset.progSet || t.dataset.runKm;
+      if (!ref || _editing()) return;
+      const [i, k] = ref.split(':').map(Number), it = ctx.S.activeRun.items[i], st = it && it.sets[k];
+      if (!st || !st.done) return;
+      const n = Math.max(0, parseFloat(t.value.replace(',', '.')) || 0);
+      const km = t.dataset.runKm ? (n ? Math.round(n * 100) / 100 : undefined) : st.km;
+      const v = t.dataset.progSet ? n : st.v;
+      if (v === st.v && km === st.km) return;
+      if (!v && !km) { t.value = t.dataset.progSet ? st.v : (st.km || ''); return P.toast('Enter an amount, or untick the set', 'info'); }
+      const time = st.time;
+      _reverted(P.unlogSets(ctx.S, [[i, k]]));
+      st.v = v; if (km) st.km = km; else delete st.km;
+      if (time) st.time = time;
+      const res = P.logSets(ctx.S, [[i, k]]);
+      if (!res.ok) { P.toast(res.msg, 'info'); return rerender(); }
+      P.toast(`${P.ex(ctx.S, it.exerciseId).name}: set ${k + 1} updated`);
+      rerender();
+    });
     document.addEventListener('keydown', e => {
       if (e.key === 'Enter' && e.target.id === 'hero-name') actions.start();
       if (e.key === 'Escape') { document.querySelectorAll('[data-dismiss]').forEach(el => { el.hidden = true; }); Music.stopPreview(); }

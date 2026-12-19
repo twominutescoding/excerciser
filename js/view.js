@@ -277,8 +277,8 @@
       const done = running && st.done;
       return `<div class="setrow ${done ? 'done' : ''}">
         <span class="mono muted">${k + 1}</span>
-        <input id="set-${i}-${k}" class="setin" inputmode="decimal" value="${v}" data-prog-set="${i}:${k}" aria-label="Set ${k + 1} ${x.unit}" ${done ? 'readonly title="Untick to change"' : ''}>
-        <span class="muted setunits">${running && x.dist ? `<span class="setkmrow">${unitShort(x.unit)}<input class="setin setkm" inputmode="decimal" placeholder="km" value="${st.km || ''}" data-run-km="${i}:${k}" aria-label="Set ${k + 1} km" ${done ? 'readonly' : ''}>km</span>` : unitShort(x.unit)}${done ? `<span class="mono setmeta">${st.time ? `⏱ ${P.mmss(st.time)} · ` : ''}${x.dist && st.km && st.v ? `${P.mmss(Math.round(st.v * 60 / st.km))}/km · ` : ''}<span style="color:var(--good)">+${Object.values(st.xp || {}).reduce((a, b) => a + b, 0)} XP</span></span>` : ''}</span>
+        <input id="set-${i}-${k}" class="setin" inputmode="decimal" value="${v}" data-prog-set="${i}:${k}" aria-label="Set ${k + 1} ${x.unit}" ${done ? 'title="Done: change it and its XP and kcal are recalculated"' : ''}>
+        <span class="muted setunits">${running && x.dist ? `<span class="setkmrow">${unitShort(x.unit)}<input class="setin setkm" inputmode="decimal" placeholder="km" value="${st.km || ''}" data-run-km="${i}:${k}" aria-label="Set ${k + 1} km">km</span>` : unitShort(x.unit)}${done ? `<span class="mono setmeta">${st.time ? `⏱ ${P.mmss(st.time)} · ` : ''}${x.dist && st.km && st.v ? `${P.mmss(Math.round(st.v * 60 / st.km))}/km · ` : ''}<span style="color:var(--good)">+${Object.values(st.xp || {}).reduce((a, b) => a + b, 0)} XP</span></span>` : ''}</span>
         ${running ? `<button class="tick" data-action="set-done" data-set="${i}:${k}" aria-pressed="${!!st.done}" aria-label="Set ${k + 1} done">✓</button>` : ''}
       </div>`;
     }).join('') + `<div class="row" style="gap:6px;margin-top:2px"><button class="btn btn--soft btn--sm" data-action="set-add" data-idx="${i}">+ Set</button>${it.sets.length > 1 ? `<button class="btn btn--line btn--sm" data-action="set-del" data-idx="${i}">− Set</button>` : ''}</div>`;

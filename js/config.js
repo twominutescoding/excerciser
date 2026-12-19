@@ -12,4 +12,4 @@ const FIREBASE_CONFIG = {
 const GOOGLE_CLIENT_ID = '991538186691-sb6ab52p8ugh0v34jhpl40i1dt2o0m69.apps.googleusercontent.com';
 
 // App version shown in the corner: v1.0.0_NNN, NNN = fix number, +1 with every push (001 → 002 → 003 …)
-const APP_VERSION = 'v1.0.0_004';
+const APP_VERSION = 'v1.0.0_005';
