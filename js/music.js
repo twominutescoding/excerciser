@@ -11,7 +11,7 @@ const Music = (() => {
   // cut: lead filter base (Hz); hard: distorted kick. Ids stay the same so saved choices keep working.
   const X = 'x';
   const TRACKS = [
-    { id: 'sunrise',  name: 'Sunrise',  mood: 'Uplifting trance', bpm: 138, root: 45, scale: MIN, prog: [0, 5, 2, 6], bass: 'off',  lead: [0, 1, 2, 1, 0, 1, 2, 3, 0, 1, 2, 1, 4, 3, 2, 1], hats: 'x.x.x.x.x.x.x.x.', open: true, cut: 2600 },
+    { id: 'sunrise',  name: 'Sunrise',  mood: 'Uplifting trance', bpm: 138, root: 45, scale: MIN, prog: [0, 5, 2, 4], bass: 'off',  lead: [0, 1, 2, 1, 0, 1, 2, 3, 0, 1, 2, 1, 4, 3, 2, 1], hats: 'x.x.x.x.x.x.x.x.', open: true, cut: 2600 },
     { id: 'momentum', name: 'Momentum', mood: 'Peak-time techno', bpm: 130, root: 43, scale: MIN, prog: [0, 0, 5, 6], bass: 'roll', lead: [0, -1, -1, 0, -1, -1, 2, -1, 0, -1, -1, 0, -1, 3, -1, -1], hats: 'xxxxxxxxxxxxxxxx', open: true, cut: 1500 },
     { id: 'summit',   name: 'Summit',   mood: 'Epic trance',      bpm: 136, root: 50, scale: MIN, prog: [0, 5, 3, 4], bass: 'off',  lead: [0, 2, 1, 2, 0, 2, 3, 2, 0, 2, 1, 2, 4, 2, 3, 2], hats: 'x.x.x.x.x.x.x.x.', open: true, cut: 3000 },
     { id: 'pulse',    name: 'Pulse',    mood: 'Acid techno',      bpm: 132, root: 41, scale: PHR, prog: [0, 0, 1, 0], bass: 'acid', lead: [0, -1, 2, -1, -1, 1, -1, -1, 0, -1, 3, -1, -1, 2, -1, 1], hats: 'x.xxx.xxx.xxx.xx', open: true, cut: 1300 },
