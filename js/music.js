@@ -80,7 +80,7 @@ const Music = (() => {
     duckG = ac.createGain(); duckG.gain.value = 1;
     const master = ac.createGain(); master.gain.value = vol;
     const comp = ac.createDynamicsCompressor();
-    out = ac.createGain(); out.connect(comp).connect(duckG).connect(master).connect(ac.destination);
+    out = ac.createGain(); out.connect(comp).connect(duckG).connect(master).connect(sink());
     out.master = master;
     noise = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
     const ch = noise.getChannelData(0);
@@ -90,8 +90,28 @@ const Music = (() => {
   // The page's AudioContext (created on a tap; the Coach uses the same one)
   function ctx() {
     try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state !== 'running') ac.resume(); } catch (e) { return null; }
+    sinkOn();
     return ac;
   }
+  // Where all sound goes (music and the Coach's beeps). An iPhone home-screen app plays Web Audio as
+  // "ambient" sound that the silent switch mutes (speech is not affected). There, the sound is routed into a
+  // MediaStream played by an <audio> element, which iOS treats as media (as Chrome on iOS does).
+  const homeScreenIOS = () => (navigator.standalone === true || matchMedia('(display-mode: standalone)').matches)
+    && (/iPhone|iPad|iPod/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1));
+  let sinkNode = null, sinkEl = null;
+  function sink() {
+    if (!ac) return null;
+    if (!sinkNode) {
+      sinkNode = ac.createGain();
+      if (homeScreenIOS() && ac.createMediaStreamDestination) {
+        const dest = ac.createMediaStreamDestination();
+        sinkNode.connect(dest);
+        sinkEl = new Audio(); sinkEl.setAttribute('playsinline', ''); sinkEl.srcObject = dest.stream;
+      } else sinkNode.connect(ac.destination);
+    }
+    return sinkNode;
+  }
+  function sinkOn() { sink(); if (sinkEl && sinkEl.paused) sinkEl.play().catch(() => {}); }   // play() must come from a tap
   // Listening before choosing: same loop, stopped by stopPreview() (sheet closed) or by the workout starting
   let previewing = false;
   function preview(id, volume) { start(ctx(), id, volume); previewing = !!track; }
@@ -119,5 +139,5 @@ const Music = (() => {
     if (duckG) duckG.gain.setTargetAtTime(on ? 0.35 : 1, ac.currentTime, 0.15);
   }
 
-  return { TRACKS, ctx, start, stop, preview, stopPreview, name, setVolume, duck, get playing() { return track && track.id; } };
+  return { TRACKS, ctx, sink, start, stop, preview, stopPreview, name, setVolume, duck, get playing() { return track && track.id; } };
 })();

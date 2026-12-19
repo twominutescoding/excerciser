@@ -23,7 +23,7 @@ const Coach = (() => {
     const t = ac.currentTime + at, o = ac.createOscillator(), g = ac.createGain();
     o.type = 'sine'; o.frequency.value = freq;
     g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    o.connect(g).connect(ac.destination); o.start(t); o.stop(t + dur + 0.02);
+    o.connect(g).connect(Music.sink() || ac.destination); o.start(t); o.stop(t + dur + 0.02);
   }
   const vib = p => { try { navigator.vibrate && navigator.vibrate(p); } catch (e) {} };
   const sig = {
